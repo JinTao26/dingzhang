@@ -76,6 +76,16 @@ class Settings(context: Context) {
         get() = sp.getLong("nls_last_at", 0L)
         set(v) = sp.edit().putLong("nls_last_at", v).apply()
 
+    /**
+     * 后台常驻（前台服务）。默认开。
+     *
+     * 无障碍被系统收掉的两条路里，「进程被回收」这条只能靠前台服务挡。
+     * 代价是通知栏常驻一行（最低优先级、不响），嫌烦可以在「我的」页关掉。
+     */
+    var keeperEnabled: Boolean
+        get() = sp.getBoolean("keeper_enabled", true)
+        set(v) = sp.edit().putBoolean("keeper_enabled", v).apply()
+
     var lastBillImportAt: Long
         get() = sp.getLong("last_import", 0L)
         set(v) = sp.edit().putLong("last_import", v).apply()

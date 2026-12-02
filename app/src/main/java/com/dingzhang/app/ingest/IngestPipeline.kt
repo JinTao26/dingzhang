@@ -316,6 +316,35 @@ object IngestPipeline {
             }
         }
 
+        // ---- 补名字（跨小时） ----
+        // 早上那笔「微信支付 5.50」，下午用户在微信里点开账单详情，无障碍读到了真商户名。
+        // 这时候 20 分钟的判重窗口早关了，按金额查重查不到，要么补名，要么多记一笔。
+        //
+        // 只在三个条件同时成立时才动手：来得是无障碍读到的真店名、当天同额、
+        // 并且**只有一条**候选（它还是纯通道名）。两条候选就分不清是哪一笔，宁可不补。
+        if (c.source == Source.ACCESSIBILITY && payee.isNotBlank() &&
+            !isWeakPayee(payee) && !isChannelOnlyPayee(payee)
+        ) {
+            val zone = java.time.ZoneId.systemDefault()
+            val dayStart = java.time.Instant.ofEpochMilli(c.occurredAt)
+                .atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+            val cands = runCatching {
+                dao.findSameAmountBetween(c.amountCents, dayStart, dayStart + 24 * 60 * 60 * 1000L, kindForDup)
+                    .filter { isChannelOnlyPayee(it.payee) && !it.categoryLocked }
+            }.getOrDefault(emptyList())
+            if (cands.size == 1) {
+                val old = cands.first()
+                dao.updatePayee(old.id, payee, c.account)
+                val rs2 = cachedRules ?: dao.rules()
+                val cls2 = CategoryEngine.classify(payee, c.note, c.raw, rs2)
+                if (cls2.matched != null && cls2.kind == old.kind && cls2.categoryId != old.categoryId) {
+                    dao.updateCategory(old.id, cls2.categoryId, false)
+                }
+                Log.d(TAG, "跨小时补上商户名 #${old.id} ${old.payee} -> $payee")
+                return Outcome(false, "补上商户名：$payee", dao.get(old.id) ?: old, merged = true)
+            }
+        }
+
         // ---- 分类 ----
         val rules = cachedRules ?: dao.rules()
         val cls = CategoryEngine.classify(payee, c.note, c.raw, rules)

@@ -359,6 +359,25 @@ fun MineScreen(
                 )
             }
             Spacer(Modifier.height(6.dp))
+            // 无障碍被系统收掉的两条路：进程被回收、后台闲置太久。
+            // 前台服务能挡掉第一条，代价是通知栏常驻一行，所以给个开关
+            ChannelRow(
+                title = "后台常驻",
+                desc = "通知栏常驻一行，系统就不容易把记账进程清掉",
+                systemGranted = true,
+                appEnabled = settings?.keeperEnabled ?: true,
+                onToggle = { v ->
+                    settings?.keeperEnabled = v
+                    if (v) {
+                        com.dingzhang.app.ingest.A11yKeeperService.startIfWanted(ctx)
+                    } else {
+                        com.dingzhang.app.ingest.A11yKeeperService.stop(ctx)
+                    }
+                    DingZhangApp.bumpDataVersion()
+                },
+                onGrant = { }
+            )
+            Spacer(Modifier.height(6.dp))
             ChannelRow(
                 title = "通知监听",
                 desc = "读支付通知做兜底，有的机型不带金额",

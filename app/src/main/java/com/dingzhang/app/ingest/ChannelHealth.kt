@@ -26,6 +26,8 @@ object ChannelHealth {
 
     /** 超过这个时长没有心跳，就认为通道其实已经死了。 */
     private const val STALE_MS = 24 * 60 * 60 * 1000L
+    /** 无障碍单独放宽到两天：不天天打开微信的人不该被误报 */
+    private const val A11Y_STALE_MS = 48 * 60 * 60 * 1000L
     /** 心跳落盘的最小间隔，避免每条通知都写一次 SharedPreferences。 */
     private const val FLUSH_MS = 60_000L
 
@@ -127,12 +129,25 @@ object ChannelHealth {
         return settings.a11yLastAt > 0L && !a11yEnabled(ctx)
     }
 
+    /**
+     * 勾着，但很久没收到过任何事件 —— 进程被回收、服务被停，都是这个样子。
+     *
+     * 阈值给到两天：平时不是每天都会打开微信/支付宝/购物 App，
+     * 一天没动静不代表死了，误报一次用户就不信这条提示了。
+     */
     fun a11yLooksDead(ctx: Context): Boolean {
         if (!a11yEnabled(ctx)) return false
         val last = lastAt(A11Y)
         if (last <= 0L) return false
-        return System.currentTimeMillis() - last > STALE_MS
+        return System.currentTimeMillis() - last > A11Y_STALE_MS
     }
+
+    /**
+     * 首页那条提示的判据：要么开关被系统关掉了，要么勾着但早就不干活了。
+     * 这两种在系统设置里长得一模一样，用户分不出来，所以合成一件事说。
+     */
+    fun a11yNeedsAttention(ctx: Context): Boolean =
+        a11yRevoked(ctx) || a11yLooksDead(ctx)
 
     fun nlsLooksDead(ctx: Context): Boolean {
         if (!nlsEnabled(ctx)) return false

@@ -175,6 +175,14 @@ fun PermissionGuideScreen(onClose: () -> Unit) {
                     onGo = { go(ctx, Settings.ACTION_ACCESSIBILITY_SETTINGS) }
                 )
             }
+            if (g.restricted.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                PathStep(
+                    no = "⑤", title = "无障碍的开关是灰的、点不动", path = g.restricted,
+                    note = "装的不是应用商店版本时会有这道限制",
+                    onGo = { goAppInfo(ctx) }
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 "开完回「我的」看看三个通道是不是都显示「已连接」。第一次建议各付一笔 0.01 元试一试。",

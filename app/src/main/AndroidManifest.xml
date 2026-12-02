@@ -12,6 +12,8 @@
     <!-- 无障碍抓取到的交易需要一个轻量悬浮确认条；不授权也能用，只是少了即时确认 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 后台常驻保活，见 ingest/A11yKeeperService。Android 14 起前台服务必须报类型 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 无障碍会被系统偷偷关掉：闲置自动关闭、开省电、重启后受限设置重置。
          用户用 adb 授过一次这个权限，App 就能自己把开关写回去，不用每次手动打开。
@@ -89,6 +91,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 后台守候：进程活着，无障碍才不会被省电策略一起收走 -->
+        <service
+            android:name=".ingest.A11yKeeperService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="保持无障碍服务存活，付款后自动记账" />
         </service>
 
         <!-- 通道 D：银行短信，靠系统广播实时收，不读短信箱 -->

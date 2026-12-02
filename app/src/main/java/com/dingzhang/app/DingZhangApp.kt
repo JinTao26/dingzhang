@@ -14,6 +14,9 @@ class DingZhangApp : Application() {
         IngestPipeline.init(this)
         // 主题也要在前台界面起来之前就定好，否则首帧会是默认配色再跳一次
         ThemeController.init(this)
+        // 无障碍被系统收掉最常见的一条路是「进程被省电策略回收」，
+        // 前台服务挂住就能挡掉大半。开关在「我的」页，嫌通知栏多一行可以关
+        com.dingzhang.app.ingest.A11yKeeperService.startIfWanted(this)
         // 词典扩了以后，把历史里还挂在「其他」的账在后台重算一遍（只碰没锁定的）
         Thread {
             val changed = IngestPipeline.reclassifyOthersIfNeeded()

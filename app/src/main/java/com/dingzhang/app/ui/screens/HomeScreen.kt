@@ -338,14 +338,16 @@ fun HomeScreen(
         // 澎湃/EMUI 会自己把无障碍关掉：闲置自动关闭、开省电、安全中心一键清理、
         // 重启后受限设置重置，都会。用户只会觉得「怎么又突然不记了」。
         // 所以这里说一句，点一下直接去授权页。
-        val a11yRevoked = remember(data.monthCount, month) {
+        // 「掉了」和「勾着但不干活」合成一条说：这两种在系统设置里长得一模一样，
+        // 用户分不出来，分开报反而更让人困惑
+        val a11yBroken = remember(data.monthCount, month) {
             runCatching {
                 // 授过 adb 权限的话先自己写回去，写成功了就不用拿这条提示烦用户
                 com.dingzhang.app.ingest.ChannelHealth.tryRestoreA11y(ctx)
-                com.dingzhang.app.ingest.ChannelHealth.a11yRevoked(ctx)
+                com.dingzhang.app.ingest.ChannelHealth.a11yNeedsAttention(ctx)
             }.getOrDefault(false)
         }
-        if (a11yRevoked) {
+        if (a11yBroken) {
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier
@@ -366,6 +368,11 @@ fun HomeScreen(
                     Text(
                         "付款不会再自动记上，点这里重新打开",
                         style = MaterialTheme.typography.bodySmall,
+                        color = Dz.InkSoft
+                    )
+                    Text(
+                        "顺手做两件事就不再掉：最近任务里给它加锁、省电策略改成无限制",
+                        style = MaterialTheme.typography.labelSmall,
                         color = Dz.InkSoft
                     )
                 }

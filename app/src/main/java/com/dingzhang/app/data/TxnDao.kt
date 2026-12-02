@@ -114,6 +114,29 @@ class TxnDao(private val helper: DbHelper) {
         cursor.use { return if (it.moveToFirst()) it.toTxn() else null }
     }
 
+    /**
+     * 某天里金额完全相同的一批记录。
+     *
+     * 用在一件很具体的事上：早上用微信付了 5.50，通知只写「微信支付」；
+     * 几个小时后用户在微信里点开那笔账单详情，无障碍读到了真商户名。
+     * 这时候 20 分钟的判重窗口早关了，要么补名，要么就多记一笔。
+     */
+    fun findSameAmountBetween(amountCents: Long, from: Long, to: Long, kindDb: String?): List<Txn> {
+        val cursor = helper.readableDatabase.rawQuery(
+            "SELECT * FROM txn WHERE amount_cents = ? AND occurred_at BETWEEN ? AND ? " +
+                (if (kindDb != null) "AND kind = ? " else "") +
+                "ORDER BY occurred_at ASC",
+            if (kindDb != null) {
+                arrayOf(amountCents.toString(), from.toString(), to.toString(), kindDb)
+            } else {
+                arrayOf(amountCents.toString(), from.toString(), to.toString())
+            }
+        )
+        val out = ArrayList<Txn>()
+        cursor.use { while (it.moveToNext()) out.add(it.toTxn()) }
+        return out
+    }
+
     /** 账单导入命中通知记录：升级成「已对账」，补上交易单号和更准确的商户名。 */
     fun promoteToMatched(id: Long, externalId: String?, payee: String?, account: String?) {
         val cv = ContentValues().apply {
