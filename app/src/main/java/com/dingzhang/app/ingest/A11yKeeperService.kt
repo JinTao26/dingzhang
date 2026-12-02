@@ -49,7 +49,15 @@ class A11yKeeperService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(ID, build(a11yOk = ChannelHealth.a11yEnabled(this)))
+        // 前台服务在 Android 14 上会校验类型声明，类型不对会直接抛异常。
+        // 这里必须兜住：真抛出来时宁可不保活，也不能把 App 启动搞崩。
+        val ok = runCatching {
+            startForeground(ID, build(a11yOk = ChannelHealth.a11yEnabled(this)))
+        }.onFailure { Log.w(TAG, "前台服务起不来：" + it.javaClass.simpleName) }.isSuccess
+        if (!ok) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         handler.removeCallbacks(tick)
         handler.post(tick)
         return START_STICKY
