@@ -215,13 +215,13 @@ private fun loadAppData(month: String): AppData {
  * 优先交给系统下载管理器 —— 通知栏有一条带进度的通知，下完点一下直接装；
  * 入队失败（没有下载管理器、被系统禁用）才退回浏览器打开直链。
  */
-private fun openRelease(ctx: android.content.Context, r: UpdateChecker.Result) {
+private fun openRelease(ctx: android.content.Context, r: UpdateChecker.Result, skip: Int = 0) {
     val apk = r.apkUrl
     if (apk != null) {
         // 直接入队，交给系统下载器走 GitHub 原始地址，不测速、不套镜像：
         // 测速那一步自己就要先连上读 64KB，赶上线路慢，点完按钮还没动静，
         // 还不如立刻把进度条甩到通知栏里。
-        UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk) { ok ->
+        UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk, skip) { ok ->
             if (ok) {
                 android.widget.Toast.makeText(
                     ctx,
@@ -291,6 +291,8 @@ fun AppRoot() {
     // 开屏查一次新版。以前这段被删掉过，加上更新源又只打 api.github.com（手机上基本连不上），
     // 所以用户那边从来没收到过提醒。现在源换成了 CDN 上的清单，这里补回来。
     var autoUpdate by remember { mutableStateOf<UpdateChecker.Result?>(null) }
+    /** 「换条线路」点了几次 */
+    var dlSkip by remember { mutableStateOf(0) }
     // 每次回到前台都重新判一次，而不是只在整个进程起来时查一次。
     // 这台手机上的 App 常常挂后台好几天不重开，只在冷启动查等于「永远不提醒」。
     var resumeTick by remember { mutableStateOf(0) }
@@ -339,7 +341,12 @@ fun AppRoot() {
                 openRelease(ctx, r)
                 autoUpdate = null
             },
-            onOpenPage = { openPageOnly(ctx, r.pageUrl) }
+            onOpenPage = { openPageOnly(ctx, r.pageUrl) },
+            // 卡住了就换下一条线路，弹窗不关，用户连点几下就换着试完了
+            onRetryDownload = {
+                dlSkip += 1
+                openRelease(ctx, r, dlSkip)
+            }
         )
     }
 

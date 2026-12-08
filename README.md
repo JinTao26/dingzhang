@@ -184,7 +184,17 @@ Veri Fin / Fin（数据自主、导出备份、无追踪）的共性，补了三
 
 **3. 应用内检查更新**（`update/UpdateChecker.kt`）
 
-读 GitHub Releases 公开 API，逐段比较版本号（`v0.4.1` > `0.4.0`），入口在「我的」页。
+版本清单是仓库根目录的 `version.json`，四个源并发打：raw 直连、jsDelivr CDN、以及两条 GitHub 镜像
+（`ghfast.top`、`gh-proxy.com` 把 raw 整个转发一遍）。**谁先答话用谁，取版本号大的那份**——
+api.github.com 只作为最后的兜底，它在国十次有八次连不上。
+
+下载走 `update/Sources.kt`：把直链和镜像一起发 HEAD（几百字节，几百毫秒出结果），
+哪条先回 200/206 就用哪条，5 秒内一条都不答话就退回镜像。实测能用的镜像只留两家，
+`ghproxy.net`、`github.moeyy.xyz`、`gitmirror`、`ghproxy.cc` 这几条都探不通，没往里放。
+
+进度条卡住（国内常见：GitHub 资源在 `objects.githubusercontent.com` 上，下一半断流）时，
+更新弹窗里有一行「下载一直不动？点这里换条线路重试」，点一次换下一条源，链接不用用户自己拼。
+
 不静默自安装——只告诉你有新版本并给 Release 页，安装由系统安装器确认。
 
 **另外修掉的真实 bug**

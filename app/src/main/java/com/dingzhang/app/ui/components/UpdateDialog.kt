@@ -41,7 +41,9 @@ fun UpdateDialog(
     onDismiss: () -> Unit,
     onSkipVersion: () -> Unit,
     onDownload: () -> Unit,
-    onOpenPage: (() -> Unit)? = null
+    onOpenPage: (() -> Unit)? = null,
+    /** 下载卡住时换一条线路。为 null 就不显示这个入口（老调用点不受影响） */
+    onRetryDownload: (() -> Unit)? = null
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -152,6 +154,19 @@ fun UpdateDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = Dz.InkFaint,
                     modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            // 国内直连 GitHub 常常卡在进度条不动。与其让用户去开梯子，
+            // 不如在这儿摆一句「换条线路」——点一下换下一个源重试，链接不用他管
+            if (result.hasUpdate && result.apkUrl != null && onRetryDownload != null) {
+                Text(
+                    "下载一直不动？点这里换条线路重试",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Dz.Sakura,
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .clickable { onRetryDownload() }
                 )
             }
 

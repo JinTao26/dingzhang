@@ -39,6 +39,36 @@ object PaymentNotifierParser {
             pkg.contains("shizhuang") || pkg.contains("xingin") ||
             pkg.contains("unionpay")
 
+    /**
+     * 这条通知像不像「一笔钱的动静」。
+     *
+     * 采集记录以前用的是「标题里有没有『支付』」—— 支付宝的每一条推送标题都写着「支付宝」，
+     * 于是「支付宝会员：你有 419 积分待领取」也被当成付款通知记进去，
+     * 末尾跟一句「不带金额」。用户看到的就是「通知老是读不到金额」，
+     * 实际上那条推送从头到尾就没有金额。
+     *
+     * 现在两头卡：有成交/动账话术，且没有纯营销词（除非真的写着 ¥ 金额）。
+     */
+    fun looksLikeTxnNotice(corpus: String): Boolean {
+        if (corpus.length < 4) return false
+        val hasMoney = Regex("[¥￥]\\s*[0-9]").containsMatchIn(corpus)
+        if (!hasMoney && marketingWords.any { corpus.contains(it) }) return false
+        return txnNoticeWords.any { corpus.contains(it) }
+    }
+
+    /** 纯营销话术。一条通知里出现它、又没写金额，就不是账 */
+    private val marketingWords = listOf(
+        "积分", "优惠券", "红包雨", "会员", "签到", "领取", "抽奖", "福利", "权益",
+        "蚂蚁森林", "芭芭农场", "限时活动", "活动规则", "活动详情", "为您推荐",
+        "开通", "提额", "查额度", "账单分期"
+    )
+
+    /** 只有带这些词的才可能是账。注意「支付」单独留着：微信那条就叫「微信支付凭证」 */
+    private val txnNoticeWords = listOf(
+        "支付成功", "付款成功", "已支付", "付款", "支付", "收款", "到账", "入账",
+        "扣款", "消费", "转账", "退款", "退回", "支出", "缴费", "凭证"
+    )
+
     /** 包名换成人看得懂的名字，诊断里用 */
     fun appLabel(pkg: String): String = appName(pkg).ifBlank { pkg.takeLast(16) }
 
@@ -118,7 +148,10 @@ object PaymentNotifierParser {
     private val AMOUNT_WITH_CODE = Regex("(?:CNY|RMB)\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
     /** 「金额 / 实付 / 合计」后面的数字，单位可能一个都没有 */
     private val BARE_AMOUNT = Regex(
-        "(金额|实付|实付款|合计|交易额|支付金额)\\s*[:：]?\\s*[¥￥]?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
+        "(金额|实付|实付款|合计|交易额|支付金额|交易金额|支出|消费|付款|扣款)" +
+            "\\s*[:：]?\\s*[¥￥]?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)" +
+            // 「本月消费 3 笔」「已支付 2 次」里的数字不是钱
+            "(?![笔次个件条天折%％])"
     )
 
     private val incomeCues = listOf(
@@ -376,7 +409,9 @@ object PaymentNotifierParser {
         }
         // 最后一档：有明确成交话术，金额却是光秃秃一个数（「金额 12.00」「实付12.00」）。
         // 只认这几种限定词后面的数字，裸数字一概不碰 —— 通知里数字太多了
-        if (strongPayCues.any { sanitized.contains(it) }) {
+        if (strongPayCues.any { sanitized.contains(it) } ||
+            expenseCues.any { sanitized.contains(it) }
+        ) {
             BARE_AMOUNT.find(sanitized)?.let { m ->
                 Money.parseToCents(m.groupValues[2])?.let { if (it > 0) return it }
             }

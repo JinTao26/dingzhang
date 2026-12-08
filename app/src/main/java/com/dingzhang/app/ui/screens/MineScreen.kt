@@ -212,6 +212,8 @@ fun MineScreen(
     // 自动查出来的新版。不直接塞给 updateResult —— 那会一进页面就弹窗，
     // 用户嫌烦。先只在版本号下面挂一行醒目文字，他自己点开看。
     var autoNewer by remember { mutableStateOf<UpdateChecker.Result?>(null) }
+    /** 「换条线路」点了几次 */
+    var dlSkip by remember { mutableStateOf(0) }
 
     // 进「我的」页就静默查一次。以前只有冷启动查，App 挂在后台几天不重开就一直不查，
     // 用户看到的就是「从来没提醒过」。
@@ -890,7 +892,7 @@ fun MineScreen(
                 val apk = r.apkUrl
                 if (apk != null) {
                     // 下载器会先测哪条线路快再入队，和开屏弹窗那边走同一套
-                    UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk) { ok ->
+                    UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk, dlSkip) { ok ->
                         if (ok) {
                             Toast.makeText(
                                 ctx,
@@ -907,7 +909,25 @@ fun MineScreen(
                 updateResult = null
                 autoNewer = null
             },
-            onOpenPage = { openUrl(ctx, r.pageUrl) }
+            onOpenPage = { openUrl(ctx, r.pageUrl) },
+            // 换线路不关弹窗：连点几下就把几条源都试过去了
+            onRetryDownload = {
+                val apk = r.apkUrl
+                if (apk != null) {
+                    dlSkip += 1
+                    UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk, dlSkip) { ok ->
+                        if (ok) {
+                            Toast.makeText(
+                                ctx,
+                                "换了一条线路，进度看通知栏",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            openUrl(ctx, apk)
+                        }
+                    }
+                }
+            }
         )
     }
 }

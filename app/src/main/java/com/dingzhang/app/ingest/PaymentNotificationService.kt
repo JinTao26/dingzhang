@@ -87,8 +87,11 @@ class PaymentNotificationService : NotificationListenerService() {
         // 这里把所有看起来和钱有关的通知留一行现场：有标题和字数就够判断了。
         // 只记标题前 12 个字，不记正文 —— 微信通知里可能夹着聊天内容。
         if (isPaymentApp || isShopping) {
-            val looksMoney = Regex("[¥￥]|[0-9]+\\.[0-9]{2}|元|支付|付款|收款|消费|扣款|转账")
-                .containsMatchIn(title + text)
+            // 以前这里只看「标题+正文里有没有『支付』」。支付宝每一条推送的标题都叫
+            // 「支付宝××」，于是「支付宝会员：你有 419 积分待领取」也被记成一条
+            // 「收到了、不带金额」——用户看到的就是「通知老读不到金额」。
+            // 现在按交易话术判，纯营销的直接不记。
+            val looksMoney = PaymentNotifierParser.looksLikeTxnNotice(title + " " + text)
             if (looksMoney) {
                 // 「带不带金额」直接写在这一行：用户看采集记录第一屏就能判断
                 // 是通知没发、还是发了但里面压根没有金额，不用再展开诊断区。
@@ -222,7 +225,7 @@ class PaymentNotificationService : NotificationListenerService() {
         if (captured == null) {
             if (isPaymentApp || isShopping) {
                 val body = title + " " + text + " " + bigText
-                val looksPay = listOf("支付", "付款", "转账", "收款", "¥", "元").any { body.contains(it) }
+                val looksPay = PaymentNotifierParser.looksLikeTxnNotice(body)
                 if (looksPay) {
                     val hasMoney = Regex("[¥￥]\\s*[0-9]|[0-9]\\s*元|[0-9]+\\.[0-9]{2}").containsMatchIn(body)
                     // 标题是「微信支付」「支付宝」这类明确的支付来源时，把正文前 12 个字抄下来。
