@@ -106,15 +106,6 @@ class Settings(context: Context) {
         set(v) = sp.edit().putString("theme_id", v).apply()
 
     /**
-     * 银行短信通道。默认关：要一条 RECEIVE_SMS 运行时权限（部分机型需要在系统设置里手动放开）。
-     * 适合「钱不经过微信支付宝」的场景：工资到账、线下刷卡、银行间转账。
-     * 注意：只收实时广播，不申请 READ_SMS，不读历史短信箱。
-     */
-    var smsChannel: Boolean
-        get() = sp.getBoolean("channel_sms", false)
-        set(v) = sp.edit().putBoolean("channel_sms", v).apply()
-
-    /**
      * 银行 App 自己的动账推送，走通知监听，不需要额外权限，默认开。
      *
      * 这条覆盖的是微信支付宝都看不见的钱：POS 直接刷卡、云闪付、银行代扣。

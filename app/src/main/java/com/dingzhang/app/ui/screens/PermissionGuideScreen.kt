@@ -204,10 +204,9 @@ fun PermissionGuideScreen(onClose: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             MiniStep("银行 App 推送", "在那个银行 App 里打开「动账提醒」，系统通知别整个关掉")
             MiniStep("银行公众号", "微信里关注该行公众号，别给它设「消息免打扰」")
-            MiniStep("银行短信", "在银行开通短信动账提醒，再给叮账短信权限")
             Spacer(Modifier.height(6.dp))
             Text(
-                "这三条默认只开了银行推送，另外两条要用再开。",
+                "两条默认都开着。银行 App 的动账提醒要在那个 App 里自己打开。",
                 style = MaterialTheme.typography.labelSmall,
                 color = Dz.InkSoft
             )

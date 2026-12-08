@@ -120,8 +120,22 @@ class PaymentNotificationService : NotificationListenerService() {
         // 没有成交话术的营销推送照样丢掉。
         val genericPay = !isPaymentApp && !isShopping &&
             PaymentNotifierParser.looksLikeGenericPay(title + text)
+
+        // 这条是不是银行那头来的。银行 App 靠应用名认，微信里的银行公众号靠标题认。
+        // 这一步必须在下面几道粗筛之前 —— 宁波银行那种标题只写「动账提醒」的推送，
+        // 以前在「正文里得有『元』或银行字样」那道筛子上就被整条丢掉了。
+        val bankApp = BankChannel.appBankName(this, pkg)
+        val bankSender = bankApp
+            ?: if (pkg == PaymentNotifierParser.PKG_WECHAT) BankChannel.wechatBankName(title) else null
+        val isBank = bankSender != null
+        if (isBank) {
+            val on = if (pkg == PaymentNotifierParser.PKG_WECHAT) settings.bankWechatChannel
+            else settings.bankPushChannel
+            if (!on) return
+        }
+
         // 微信/支付宝/购物 App 之外的包，只在「银行提醒」开着时才看
-        if (!isPaymentApp && !isShopping && !genericPay &&
+        if (!isPaymentApp && !isShopping && !genericPay && !isBank &&
             !settings.bankPushChannel && !settings.bankWechatChannel
         ) return
         if ((isPaymentApp || isShopping) && !settings.notificationChannel && !settings.bankPushChannel) return
@@ -131,7 +145,7 @@ class PaymentNotificationService : NotificationListenerService() {
         // 银行提醒常写成「¥1.48」，压根没有那个「元」字 —— 只按「元」粗筛，整类都会被挡在这里。
         // 先判一下像不像银行提醒，像就放进去，由 BankAlertParser 自己决定记不记。
         val looksBank = BankAlertParser.looksLikeBank(title + " " + text)
-        if (!isPaymentApp && !isShopping && !genericPay && !looksBank &&
+        if (!isPaymentApp && !isShopping && !genericPay && !isBank && !looksBank &&
             !(text + bigText).contains("元")
         ) return
 
@@ -168,8 +182,40 @@ class PaymentNotificationService : NotificationListenerService() {
         if (captured == null && bankWanted && pkg != PaymentNotifierParser.PKG_ALIPAY &&
             !isShopping
         ) {
-            captured = parseBankAlert(pkg, title, text, bigText, postedAt)
+            captured = if (isBank) {
+                val body = listOf(title, text, bigText).filter { it.isNotBlank() }.joinToString(" ")
+                BankAlertParser.parse(body, postedAt, Source.NOTIFICATION)
+            } else {
+                parseBankAlert(pkg, title, text, bigText, postedAt)
+            }
         }
+        // 银行这条：不管认没认出来，原文都先存一条。
+        // 认出来了是「这笔从哪句话读的」的证据；没认出来就进「未识别」收件箱，
+        // 用户能看到、能一键补记，而不是像以前那样静默消失。
+        if (isBank) {
+            val sender = bankSender!!
+            val bodyAll = listOf(title, text, bigText).filter { it.isNotBlank() }.joinToString(" ")
+            val hint = captured?.kindHint?.db.orEmpty()
+            if (captured == null) {
+                if (BankChannel.looksLikeMoneyOrTxn(bodyAll)) {
+                    saveAlert(sender, pkg, title, bodyAll, postedAt, 0, "", hint, "没认出")
+                    IngestLog.add(
+                        "通知", "银行通知没认出",
+                        "$sender · 正文 ${bodyAll.length} 字 · 「" + bodyAll.take(40)
+                            .replace(Regex("\\d{5,}"), "***") + "」"
+                    )
+                } else {
+                    // 营销推送。留一行就够，不进收件箱，免得把真账埋了
+                    IngestLog.addProbe("通知", "银行推送不是动账", sender + " · 「" + title.take(12) + "」")
+                }
+                return
+            }
+            saveAlert(
+                sender, pkg, title, bodyAll, postedAt,
+                captured.amountCents, captured.payee, hint, "已记"
+            )
+        }
+
         // 没认出来就一声不吭，用户那边只能看到「一条通知记录都没有」，
         // 分不清是通知压根没来、还是来了但没认出来。付款类 App 的通知留一行现场。
         // 只写判断结果，不写正文原文 —— 微信通知里可能夹着聊天内容。
@@ -209,6 +255,20 @@ class PaymentNotificationService : NotificationListenerService() {
                             " · 正文 ${text.length} 字" + preview
                     )
                 }
+            } else if (!looksBank &&
+                (looksLikeBankAccount(title) || pkg.lowercase().contains("bank")) &&
+                bankTxnWords.any { (title + " " + text).contains(it) } &&
+                Regex("[¥￥]\\s*[0-9]|[0-9]\\s*元|[0-9]+\\.[0-9]{2}")
+                    .containsMatchIn(title + " " + text)
+            ) {
+                // 正文里没写「银行 / 账户」，可金额和动账动词都在 —— 宁波银行这类
+                // 推送有时标题只写「动账提醒」，我们连它到过都看不见。
+                // 留一行现场，下一次就能判断是「没来」还是「来了没认出」。
+                val masked = (title + " " + text).take(40).replace(Regex("\\d{5,}"), "***")
+                IngestLog.add(
+                    "通知", "疑似动账没认出",
+                    "${pkg.takeLast(14)} · 正文 ${text.length} 字 · 「$masked」"
+                )
             } else if (looksBank) {
                 // 银行这条一直是个哑巴：认不出就什么都不留，用户只看到「一笔都没记」。
                 // 这里写清楚它到过、有没有金额、正文多长，排查才有起点。
@@ -239,6 +299,42 @@ class PaymentNotificationService : NotificationListenerService() {
     }
 
     /**
+     * 银行原文落库。走 IngestPipeline 的后台队列 —— 通知回调在主线程，不能在这儿写 SQL。
+     * 只留最近 150 条，收件箱不会无限长。
+     */
+    private fun saveAlert(
+        sender: String,
+        pkg: String,
+        title: String,
+        body: String,
+        at: Long,
+        amountCents: Long,
+        payee: String,
+        kindDb: String,
+        reason: String
+    ) {
+        val alerts = IngestPipeline.alerts ?: return
+        IngestPipeline.submitRaw {
+            alerts.insert(
+                com.dingzhang.app.data.AlertItem(
+                    pkg = pkg,
+                    sender = sender,
+                    title = title.take(60),
+                    body = body.take(800),
+                    postedAt = at,
+                    // 解析成功的必然带金额（BankAlertParser 金额为 0 会返回 null）
+                    parsed = amountCents > 0,
+                    amountCents = amountCents,
+                    payee = payee,
+                    kindDb = kindDb,
+                    reason = reason
+                )
+            )
+            alerts.prune(150)
+        }
+    }
+
+    /**
      * 微信里聊天内容也可能出现「消费 xxx 元」，所以公众号提醒必须再过一道：
      * 通知标题里要有「银行」。银行 App 的推送没这个限制，但解析器本身就要求
      * 同时出现「银行/储蓄卡/账户」和金额、方向词，误判概率很低。
@@ -259,21 +355,15 @@ class PaymentNotificationService : NotificationListenerService() {
         return BankAlertParser.parse(body, at, Source.NOTIFICATION)
     }
 
-    /** 微信里这个公众号是不是银行自己的（标题太随意的，靠这几个词认） */
-    private fun looksLikeBankAccount(title: String): Boolean {
-        if (title.contains("银行") || title.contains("信用卡") || title.contains("储蓄卡") ||
-            title.contains("借记卡")
-        ) return true
-        return BANK_SHORT_NAMES.any { title.contains(it) }
-    }
+    /** 微信里这个公众号是不是银行自己的。名单统一在 BankChannel，别两处各写一份 */
+    private fun looksLikeBankAccount(title: String): Boolean =
+        BankChannel.wechatBankName(title) != null
 
     companion object {
         private const val TAG = "NLS"
-        /** 银行简称。公众号叫「工行信用卡」「交行微银行」时，标题里并没有「银行」二字 */
-        private val BANK_SHORT_NAMES = listOf(
-            "工行", "建行", "农行", "中行", "交行", "招行", "浦发", "民生", "兴业",
-            "光大", "中信", "平安", "华夏", "广发", "邮储", "邮政储蓄", "浙商", "恒丰",
-            "渤海", "北京银行", "上海银行", "宁波银行", "江苏银行", "南京银行", "杭州银行"
+        /** 动账类动词。连着金额一起出现，才值得留一行现场 */
+        private val bankTxnWords = listOf(
+            "转入", "转出", "入账", "到账", "存入", "支取", "扣款", "消费", "转账", "汇入", "来账"
         )
     }
 }

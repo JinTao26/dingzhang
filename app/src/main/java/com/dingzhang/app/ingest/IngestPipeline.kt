@@ -13,6 +13,7 @@ import com.dingzhang.app.core.model.TxnKind
 import com.dingzhang.app.core.model.TxnStatus
 import java.util.concurrent.Executors
 import com.dingzhang.app.core.model.Wallet
+import com.dingzhang.app.data.AlertDao
 import com.dingzhang.app.data.DbHelper
 import com.dingzhang.app.data.Settings
 import com.dingzhang.app.data.TxnDao
@@ -45,11 +46,14 @@ object IngestPipeline {
     private const val SAME_CHANNEL_STRICT_MS = 90 * 1000L
 
     @Volatile private var daoRef: TxnDao? = null
+    @Volatile private var alertsRef: AlertDao? = null
     @Volatile private var settingsRef: Settings? = null
     @Volatile private var ready = false
     @Volatile private var ctxRef: android.content.Context? = null
 
     val dao: TxnDao? get() = daoRef
+    /** 银行通道的原料收件箱，见 data/AlertDao */
+    val alerts: AlertDao? get() = alertsRef
     val settings: Settings? get() = settingsRef
     val isReady: Boolean get() = ready
     val appContext: android.content.Context? get() = ctxRef
@@ -60,6 +64,7 @@ object IngestPipeline {
             if (ready) return
             val helper = DbHelper(context.applicationContext)
             daoRef = TxnDao(helper)
+            alertsRef = AlertDao(helper)
             settingsRef = Settings(context.applicationContext)
             ctxRef = context.applicationContext
             IngestLog.init(context.applicationContext)
@@ -139,6 +144,14 @@ object IngestPipeline {
      */
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "dz-ingest")
+    }
+
+    /**
+     * 把一段「只跟数据库有关、跟成一笔账无关」的活丢进同一条后台队列。
+     * 通知回调在主线程，写收件箱不能在那儿做。
+     */
+    fun submitRaw(work: () -> Unit) {
+        runCatching { worker.execute { runCatching(work) } }
     }
 
     fun submitAsync(c: Captured, onDone: ((Outcome) -> Unit)? = null) {

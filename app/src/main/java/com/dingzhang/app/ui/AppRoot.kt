@@ -112,7 +112,9 @@ data class AppData(
     val rules: List<LearnedRule> = emptyList(),
     val ignoredPayees: Set<String> = emptySet(),
     val lastImportAt: Long = 0,
-    val recurring: List<RecurringItem> = emptyList()
+    val recurring: List<RecurringItem> = emptyList(),
+    /** 银行通道里认不出、等用户处理的条数 */
+    val alertCount: Int = 0
 )
 
 @Composable
@@ -199,6 +201,7 @@ private fun loadAppData(month: String): AppData {
         rules = dao.rules(),
         ignoredPayees = settings?.ignoredPayees() ?: emptySet(),
         lastImportAt = settings?.lastBillImportAt ?: 0,
+        alertCount = IngestPipeline.alerts?.countUnhandled() ?: 0,
         // 订阅要跨月才看得出来，回看 500 天（最长周期按年算）
         recurring = RecurringDetector.detect(
             dao.listBetween(now - 500L * 86_400_000L, now + 86_400_000L),

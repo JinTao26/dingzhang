@@ -1,7 +1,5 @@
 package com.dingzhang.app.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -61,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -196,29 +193,6 @@ fun MineScreen(
 
     // 银行那几条用得少，收起来压在下面；主界面只留无障碍和通知两条
     var moreOpen by remember { mutableStateOf(false) }
-
-    // 银行短信要一条运行时权限；部分机型（小米/华为等）需要用户自己去系统设置里放开
-    var smsGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECEIVE_SMS) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val smsPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        smsGranted = granted
-        if (granted) {
-            settings?.smsChannel = true
-            DingZhangApp.bumpDataVersion()
-        } else {
-            Toast.makeText(
-                ctx,
-                "短信权限没给成。到 系统设置 → 应用 → 叮账 → 权限 里手动允许「短信」再来开这条",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -399,9 +373,8 @@ fun MineScreen(
             // 下面这三条管的都是「钱不经过微信支付宝」的情况，用得比上面少得多。
             // 收起来，别让它们把主界面撑满；要用的时候点开就行。
             val bankPushOn = settings?.bankPushChannel ?: true
-            val bankWechatOn = settings?.bankWechatChannel ?: false
-            val smsOn = settings?.smsChannel ?: false
-            val otherOn = listOf(bankPushOn, bankWechatOn, smsOn).count { it }
+            val bankWechatOn = settings?.bankWechatChannel ?: true
+            val otherOn = listOf(bankPushOn, bankWechatOn).count { it }
 
             Spacer(Modifier.height(12.dp))
             Row(
@@ -417,7 +390,7 @@ fun MineScreen(
                         color = Dz.InkSoft
                     )
                     Text(
-                        "银行推送、公众号、短信 · 已开 " + otherOn + " 条",
+                        "银行推送、公众号 · 已开 " + otherOn + " 条",
                         style = MaterialTheme.typography.labelSmall,
                         color = Dz.InkSoft
                     )
@@ -444,7 +417,7 @@ fun MineScreen(
                 Spacer(Modifier.height(6.dp))
                 ChannelRow(
                     title = "银行公众号",
-                    desc = "微信里银行公众号的动账提醒，默认关",
+                    desc = "微信里银行公众号的动账提醒，默认开",
                     systemGranted = nlsOn,
                     appEnabled = bankWechatOn,
                     onToggle = { v ->
@@ -454,21 +427,8 @@ fun MineScreen(
                     onGrant = { openSystem(ctx, android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
                 )
                 Spacer(Modifier.height(6.dp))
-                ChannelRow(
-                    title = "银行短信",
-                    desc = "工资到账、线下刷卡，只读实时短信",
-                    systemGranted = smsGranted,
-                    appEnabled = smsOn,
-                    onToggle = { v ->
-                        if (v && !smsGranted) {
-                            smsPermission.launch(Manifest.permission.RECEIVE_SMS)
-                        } else {
-                            settings?.smsChannel = v
-                            DingZhangApp.bumpDataVersion()
-                        }
-                    },
-                    onGrant = { smsPermission.launch(Manifest.permission.RECEIVE_SMS) }
-                )
+                // 认不出的银行推送不再静默丢掉，都收在这一页里
+                AlertInboxRow(count = data.alertCount) { subPage = 4 }
             }
         }
 
@@ -905,6 +865,14 @@ fun MineScreen(
             HelpPage { subPage = 0 }
         }
     }
+    if (subPage == 4) {
+        Dialog(
+            onDismissRequest = { subPage = 0 },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            AlertsScreen { subPage = 0 }
+        }
+    }
 
     // ---------- 版本更新 ----------
     // 弹窗和开屏提示共用同一套，免得两处文案越改越不一样
@@ -976,6 +944,36 @@ private fun openUrl(ctx: Context, url: String) {
         )
     } catch (e: Exception) {
         Toast.makeText(ctx, "打不开链接：$url", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** 未识别收件箱入口。条数为 0 时不显眼，有一条就亮出来 */
+@Composable
+private fun AlertInboxRow(count: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Dz.Cream)
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (count > 0) Dz.Warn else Dz.Mint)
+        )
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text("未识别", style = MaterialTheme.typography.titleMedium, color = Dz.Ink)
+            Text(
+                if (count > 0) "$count 条银行推送没读出账目，点开补记" else "认不出的银行推送会收在这里",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (count > 0) Dz.Warn else Dz.InkSoft
+            )
+        }
+        Text(if (count > 0) "$count" else "›", style = MaterialTheme.typography.labelLarge, color = Dz.InkFaint)
     }
 }
 
@@ -1065,8 +1063,7 @@ private fun feedbackBody(ctx: Context, text: String): String {
         appendLine("设备：${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.SDK_INT}")
         appendLine(
             "通道：无障碍 ${on(s?.accessibilityChannel)} / 通知 ${on(s?.notificationChannel)}" +
-                " / 银行推送 ${on(s?.bankPushChannel)} / 银行公众号 ${on(s?.bankWechatChannel)}" +
-                " / 短信 ${on(s?.smsChannel)}"
+                " / 银行推送 ${on(s?.bankPushChannel)} / 银行公众号 ${on(s?.bankWechatChannel)}"
         )
     }
 }
@@ -1693,7 +1690,7 @@ private fun PrinciplePage(onClose: () -> Unit) {
         DzCard {
             ExplainLine("①", "无障碍", "读支付结果页，最准，实时")
             ExplainLine("②", "通知", "读支付通知，最快，但有的机型不带金额")
-            ExplainLine("③", "银行提醒", "手机银行推送默认开；公众号和短信默认关，要用再开")
+            ExplainLine("③", "银行提醒", "手机银行推送、微信里的银行公众号，两条默认都开")
             ExplainLine("④", "账单", "你导出的官方流水，最权威，用来补历史和核对")
             ExplainLine("⑤", "手记", "兜底，记不起的账自己补一笔")
         }
@@ -1770,10 +1767,9 @@ private fun HelpPage(onClose: () -> Unit) {
         FoldCard("权限怎么开", "五个权限，缺一个就会漏账") {
             HelpStep("1", "通知使用权：设置 → 应用 → 特殊应用权限 → 通知使用权 → 叮账 → 允许")
             HelpStep("2", "无障碍：设置 → 无障碍（辅助功能）→ 已下载的服务 → 叮账 → 开启")
-            HelpStep("3", "短信：首次弹窗点「允许」；之前拒过就去 设置 → 应用 → 叮账 → 权限 → 短信")
-            HelpStep("4", "后台存活：设置 → 电池 → 应用耗电管理 → 叮账 → 允许后台活动")
+            HelpStep("3", "后台存活：设置 → 电池 → 应用耗电管理 → 叮账 → 允许后台活动")
             HelpStep(
-                "5",
+                "4",
                 "受限设置（安卓 11 起、13 以后更严）：从浏览器或聊天软件装的 App 不许直接开无障碍和通知使用权。" +
                     "在「无障碍 → 叮账」这个详情页的右上角点 ⋮ → 允许受限制的设置；" +
                     "通知使用权那页同理，各做一次"

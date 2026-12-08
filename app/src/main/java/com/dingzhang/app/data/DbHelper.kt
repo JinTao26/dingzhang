@@ -61,6 +61,8 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context.applicationContext, 
         )
         db.execSQL("CREATE UNIQUE INDEX idx_rule_pattern ON rule(pattern)")
 
+        createAlertTable(db)
+
         db.execSQL(
             """
             CREATE TABLE import_job (
@@ -82,10 +84,40 @@ class DbHelper(context: Context) : SQLiteOpenHelper(context.applicationContext, 
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE txn ADD COLUMN big_class INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 3) {
+            createAlertTable(db)
+        }
+    }
+
+    /**
+     * 银行通道的原料收件箱。
+     *
+     * 解析成功失败都先存一条原文：失败了用户能在「未识别」里看到、补记一笔；
+     * 成功了留着也能解释「这笔是从哪句话读出来的」。只留最近一百多条，不会长。
+     */
+    private fun createAlertTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS alert (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                pkg          TEXT    NOT NULL DEFAULT '',
+                sender       TEXT    NOT NULL DEFAULT '',
+                title        TEXT    NOT NULL DEFAULT '',
+                body         TEXT    NOT NULL DEFAULT '',
+                posted_at    INTEGER NOT NULL DEFAULT 0,
+                parsed       INTEGER NOT NULL DEFAULT 0,
+                amount_cents INTEGER NOT NULL DEFAULT 0,
+                payee        TEXT    NOT NULL DEFAULT '',
+                kind         TEXT    NOT NULL DEFAULT '',
+                reason       TEXT    NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_alert_time ON alert(posted_at)")
     }
 
     companion object {
         const val NAME = "dingzhang.db"
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }

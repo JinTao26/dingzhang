@@ -32,6 +32,15 @@ object BankAlertParser {
      * 这是这条银行通道「从来没成功过」的最主要原因。
      */
     private val amountRmbRe = Regex("""人民币\s*([-+]?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
+    /**
+     * 只写「+5,000.00」的写法：既没有「元」，也没有币种。
+     * 必须带方向号才认，否则日期、尾号、流水号全会撞进来。
+     */
+    private val amountSignedRe =
+        Regex("""([-+])\s*(?:¥|￥)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:元|圆)""")
+    /** 「+5,000.00」连「元」都不写：带两位小数就够可信了 */
+    private val amountSignedDecimalRe =
+        Regex("""([-+])\s*(?:¥|￥)?\s*([0-9][0-9,]*\.[0-9]{2})""")
     /** 「交易金额 人民币2.00」这种标签紧跟金额的写法最准，优先用 */
     private val amountLabelRe = Regex("""(?:交易金额|发生金额|金额)\s*[:：]?\s*(?:人民币)?\s*([-+]?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
     private val tailRe = Regex("""(?:尾号|卡号末四位|卡号后四位|账户末四位)[：:\s]*(\d{4})""")
@@ -57,7 +66,12 @@ object BankAlertParser {
         "限时活动", "活动规则", "活动详情", "活动期间"
     )
 
-    private val incomeWords = listOf("工资", "入账", "收入", "存入", "转入", "到账", "汇入", "返现", "奖励")
+    private val incomeWords = listOf(
+        "工资", "入账", "收入", "存入", "转入", "到账", "汇入", "返现", "奖励",
+        // 转账进来常写成「来账」「代发」「结息」，一个都不在上面那张表里，
+        // 结果就是钱到了账、App 一声不吭
+        "来账", "代发", "利息", "结息", "分红", "退税"
+    )
     private val expenseWords = listOf("消费", "支出", "扣款", "转出", "取现", "付款", "还款", "代扣", "缴费", "转给")
     /** 还款类：关键词命中就当资金转移，别当消费 */
     private val repayWords = listOf("信用卡还款", "自动还款", "还款", "已还清", "结清")
@@ -94,14 +108,29 @@ object BankAlertParser {
         val cutAt = balanceCut.find(flat)?.range?.first ?: flat.length
         val head = flat.substring(0, cutAt)
 
-        val amountText = amountLabelRe.find(head)?.groupValues?.get(1)
+        var amountText = amountLabelRe.find(head)?.groupValues?.get(1)
             ?: amountRe.find(head)?.groupValues?.get(1)
             ?: amountYenRe.find(head)?.groupValues?.get(1)
             ?: amountRmbRe.find(head)?.groupValues?.get(1)
-            ?: return null
-        // 退款那笔写「人民币-1.48」，负号是方向不是金额，取绝对值再交给 kind 判方向
-        val cents = Money.parseToCents(amountText.replace(" ", ""))?.let { kotlin.math.abs(it) }
-            ?: return null
+
+        var sign: Char? = null
+        if (amountText == null) {
+            // 只写「+5,000.00」的那种
+            val m = amountSignedRe.find(head) ?: amountSignedDecimalRe.find(head)
+            if (m != null) {
+                sign = m.groupValues[1].firstOrNull()
+                amountText = m.groupValues[2]
+            }
+        }
+        val rawAmount = amountText ?: return null
+        val trimmed = rawAmount.trim()
+        if (sign == null) sign = trimmed.firstOrNull()?.takeIf { it == '+' || it == '-' }
+        // 符号是方向，不是金额：以前把带号的整串直接丢给 Money.parseToCents，
+        // 它碰到负号判非法返回 null，整条动账就没了 ——
+        // 「人民币-1.48」的退款、写成「-500」的转出，全栽在这一步。
+        val cents = Money.parseToCents(
+            trimmed.replace(" ", "").removePrefix("+").removePrefix("-")
+        ) ?: return null
         if (cents <= 0) return null
 
         val kind = when {
@@ -113,6 +142,12 @@ object BankAlertParser {
             head.contains("工资") || head.contains("薪") -> TxnKind.INCOME
             incomeWords.any { head.contains(it) } -> TxnKind.INCOME
             expenseWords.any { head.contains(it) } -> TxnKind.EXPENSE
+            // 「收到张三转账5000元」：只有「转账」两个字，方向写在「收到」里
+            head.contains("收到") &&
+                (head.contains("转账") || head.contains("转帐") || head.contains("汇款")) -> TxnKind.INCOME
+            // 文字里看不出方向的，信银行自己给的符号
+            sign == '+' -> TxnKind.INCOME
+            sign == '-' -> TxnKind.EXPENSE
             else -> return null
         }
 
