@@ -149,10 +149,66 @@ object PaymentAccessibilityParser {
     )
 
     /**
+     * 收银台页上看到的那一单。
+     *
+     * 支付宝在店里扫码付款会连着出三张页：更改付款方式 → 正在付款中 → 支付成功。
+     * 前两张把商户名、金额都写在上面，第三张只有「支付成功」四个字和一个「领取福利」广告。
+     * 以前只认第三张，于是金额和店名一起丢掉 —— 这就是「牛肉面付了、账上没有」。
+     *
+     * 所以收银台页只「记下来」不记账，等结果页来了再拿它把金额和商户补上。
+     * 只在这个进程的内存里留 2 分钟，过期作废，不会拿去补别的单。
+     */
+    data class Pending(
+        val payee: String,
+        val amountCents: Long,
+        val account: String,
+        val at: Long
+    )
+
+    /** 收银台/付款中的页面特征 */
+    private val pendingCues = listOf(
+        "正在付款", "付款中", "更改付款方式", "付款方式", "收银台",
+        "确认付款", "立即付款", "支付方式"
+    )
+
+    /**
+     * 从收银台页上抓「这一单是谁、多少钱」。抓不全就当没有，绝不猜。
+     */
+    fun sniffPending(pkg: String, texts: List<String>, now: Long): Pending? {
+        val wallet = when (pkg) {
+            PaymentNotifierParser.PKG_WECHAT -> Wallet.WECHAT
+            PaymentNotifierParser.PKG_ALIPAY -> Wallet.ALIPAY
+            else -> return null
+        }
+        if (texts.isEmpty() || texts.size > 200) return null
+        val flat = texts.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+        if (flat.length < 6) return null
+        // 已经是结果页了，交给 parse，不要走这条
+        if (flat.contains("支付成功") || flat.contains("付款成功") || flat.contains("成功付款")) return null
+        if (vaultNotDone.any { flat.contains(it) }) return null
+        if (pendingCues.none { flat.contains(it) }) return null
+
+        val amount = extractAmount(texts) ?: return null
+        if (amount <= 0 || amount > 10_000_000_00L) return null
+        val payee = findValue(texts, payeeLabels)
+            ?.let { IngestPipeline.cleanPayee(it) }
+            ?.takeIf { it.length >= 2 }
+            ?: IngestPipeline.guessPayeeFromLines(texts)
+            ?: return null
+        val account = findValue(texts, accountLabels)?.take(20).orEmpty()
+        Log.d("A11y", "收银台记下待用：$payee $amount（$wallet）")
+        return Pending(payee, amount, account, now)
+    }
+
+    /** 收银台记下的那一单还有效多久。超过就别再往上套了 */
+    private const val PENDING_TTL_MS = 120_000L
+
+    /**
      * @param texts 页面上抓到的所有可见文本，按遍历顺序
+     * @param pending 刚看过的收银台页（结果页常常只写「支付成功」，金额要从这儿拿）
      * @return 解析不出、或判定为非支付页时返回 null
      */
-    fun parse(pkg: String, texts: List<String>, now: Long): Captured? {
+    fun parse(pkg: String, texts: List<String>, now: Long, pending: Pending? = null): Captured? {
         if (texts.isEmpty() || texts.size > 200) return null
 
         val wallet = when (pkg) {
@@ -172,8 +228,11 @@ object PaymentAccessibilityParser {
         }
         if (matchedRules.isEmpty()) return null
 
-        // 金额
-        val amount = extractAmount(texts) ?: run {
+        // 结果页自己没写金额时，用两分钟内那张收银台页上的金额。
+        // 只在「规则已经命中、页面确实写着支付成功」之后才走到这里 ——
+        // 也就是钱确实付出去了，缺的只是这一页没印金额。
+        val freshPending = pending?.takeIf { now - it.at <= PENDING_TTL_MS }
+        val amount = extractAmount(texts) ?: freshPending?.amountCents ?: run {
             // 规则都命中了、页面确实像支付页，却取不到金额 ——
             // 大概率是金额那一行被当成「优惠行」剔掉了（上一版加过滤时误伤过）。
             // 把当时读到的原文留下来，一眼能看出是哪种情况。
@@ -191,10 +250,14 @@ object PaymentAccessibilityParser {
             ?: findValue(texts, payeeLabels)
                 ?.let { IngestPipeline.cleanPayee(it) }
                 ?.takeIf { it.length >= 2 }
+            // 收银台那页写着谁收的钱，比在这一页上猜可靠 ——
+            // 结果页上常驻一条「即将进入闪购领取福利」，猜出来的就是这个广告词
+            ?: freshPending?.payee
             ?: IngestPipeline.guessPayeeFromLines(texts)
             ?: if (vaultCues.any { flat.contains(it) }) "还款" else defaultPayee(wallet)
 
         val account = findValue(texts, accountLabels)?.take(20).orEmpty()
+            .ifBlank { freshPending?.account.orEmpty() }
 
         // 时间：优先用页面上写的支付时间，拿不到用当前时刻
         val occurredAt = findValue(texts, timeLabels)

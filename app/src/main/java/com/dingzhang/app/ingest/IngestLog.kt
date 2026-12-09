@@ -56,7 +56,8 @@ object IngestLog {
         val p = prefs ?: return
         // 「记上了」和诊断分两段存。以前挤在一个 30 条的队列里，
         // 连着几次读不到窗口就能把刚记上的那笔顶掉 —— 用户打开一看全是废话。
-        val isOk = result == "记上了"
+        // 「补全了」也是成功：无障碍读到了，只是这一笔通知先记过、这次补上商户名
+        val isOk = result == "记上了" || result == "补全了"
         val key = if (isOk) KEY_OK else KEY_DIAG
         val max = if (isOk) MAX_OK else MAX_DIAG
 

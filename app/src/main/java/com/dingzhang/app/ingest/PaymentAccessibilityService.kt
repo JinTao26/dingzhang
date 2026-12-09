@@ -22,6 +22,9 @@ class PaymentAccessibilityService : AccessibilityService() {
     /** 上一次是否真的认出了支付页。认出来才上长冷却，没认出来别堵住后面的真页面 */
     private val lastParseOk = HashMap<String, Boolean>()
     private val recentPages = ArrayDeque<String>()
+
+    /** 刚看过的收银台页：只用来给随后那张「支付成功」页补金额和商户，2 分钟作废 */
+    private var pendingPay: PaymentAccessibilityParser.Pending? = null
     private val handler = Handler(Looper.getMainLooper())
     /** 三次采样的时间点（相对第一次事件）。 */
     // 淘宝闪购、美团这类「点了确认就直接扣」的付款页，往往只闪一下：
@@ -299,9 +302,24 @@ class PaymentAccessibilityService : AccessibilityService() {
         val captured = if (PaymentAccessibilityParser.hostDisplayName(pkg) != null) {
             PaymentAccessibilityParser.parseEmbedded(pkg, texts, now)
         } else {
-            PaymentAccessibilityParser.parse(pkg, texts, now)
+            // 把刚才那张收银台页上的「谁、多少钱」递进去：
+            // 支付宝的结果页只有「支付成功」四个字，金额和店名都在前一页
+            PaymentAccessibilityParser.parse(pkg, texts, now, pendingPay)
         }
         lastParseOk[pkg] = captured != null
+
+        // 这一页是收银台/付款中：先把商户和金额记下手，等结果页。不记账。
+        if (captured == null && PaymentAccessibilityParser.hostDisplayName(pkg) == null) {
+            val sniffed = PaymentAccessibilityParser.sniffPending(pkg, texts, now)
+            if (sniffed != null) {
+                pendingPay = sniffed
+                IngestLog.add(
+                    "无障碍", "收银台页（等结果页）",
+                    "${sniffed.payee} ${sniffed.amountCents / 100.0} 元"
+                )
+                return false
+            }
+        }
 
         if (captured == null) {
             // 收付款（出示付款码让商家扫）这个场景一直没记上过，而且什么都看不到：
@@ -353,11 +371,18 @@ class PaymentAccessibilityService : AccessibilityService() {
         // 入库丢后台：主线程只负责在这一刻把页面文字交出去，不碰数据库
         IngestPipeline.submitAsync(captured) { outcome ->
             Log.i(TAG, "无障碍记账: accepted=${outcome.accepted} ${outcome.reason}")
+            // 合并也要说清楚：无障碍确实读到了，只是这一笔通知先记过、这次把商户名补上去了。
+            // 以前一律写「没记上」，看着就像无障碍失效了
             IngestLog.add(
                 "无障碍",
-                if (outcome.accepted) "记上了" else "没记上",
+                when {
+                    outcome.accepted -> "记上了"
+                    outcome.merged -> "补全了"
+                    else -> "没记上"
+                },
                 "${captured.payee} ${captured.amountCents / 100.0} 元 · ${outcome.reason}"
             )
+            if (outcome.accepted) pendingPay = null
         }
         // 记完什么都不弹。用户要的是「无感」：付完钱该干嘛干嘛，账已经躺在里面了。
         // 只有预算超线这种用户主动要求的事才发通知（见 core/BudgetAlert）。
