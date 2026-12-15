@@ -237,16 +237,15 @@ object IngestPipeline {
             }
         }
         if (dup != null) {
+            val incomingIsBill = c.source == Source.BILL_IMPORT
+            val existingIsBill = dup.source == Source.BILL_IMPORT
+            val gap = abs(dup.occurredAt - c.occurredAt)
             // 一边读到交易单号、另一边没读到，是「同一笔被两个页面各读一遍」最典型的形状：
             // 支付宝的结果页只印金额，详情页才印单号。用户先停在结果页、过几分钟又从账单里点开详情，
             // 两次相隔超过 90 秒，按同通道窗口永远判不成同一笔，账单上就多出一笔。
             // 这种形状放宽到 20 分钟 —— 一个商户不可能给出两笔「一笔有单号、一笔没有」的同额消费。
             val oneSideNoNumber = (c.externalId == null) != (dup.externalId == null)
             val nearSameTx = oneSideNoNumber && gap <= DUP_WINDOW_MS
-
-            val incomingIsBill = c.source == Source.BILL_IMPORT
-            val existingIsBill = dup.source == Source.BILL_IMPORT
-            val gap = abs(dup.occurredAt - c.occurredAt)
             when {
                 // 官方账单是权威数据，回头把通知/无障碍记的那笔补全成「已对账」
                 incomingIsBill && !existingIsBill -> {
