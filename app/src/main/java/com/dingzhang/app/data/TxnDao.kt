@@ -190,6 +190,12 @@ class TxnDao(private val helper: DbHelper) {
         helper.writableDatabase.update("txn", cv, "id = ?", arrayOf(id.toString()))
     }
 
+    /** 只补交易单号。判重时「一边有一边没有」要合并，合并后留的那条必须把单号记住 */
+    fun updateExternalId(id: Long, externalId: String) {
+        val cv = ContentValues().apply { put("external_id", externalId) }
+        helper.writableDatabase.update("txn", cv, "id = ?", arrayOf(id.toString()))
+    }
+
     fun updateCategory(id: Long, categoryId: String, locked: Boolean) {
         val cv = ContentValues().apply {
             put("category_id", categoryId)

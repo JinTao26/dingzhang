@@ -108,6 +108,7 @@ fun MineScreen(
     val alertPct = remember(version) { settings?.budgetAlertPercent ?: 80 }
 
     var importing by remember { mutableStateOf(false) }
+    var dedupeOpen by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ImportResult?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var budgetEdit by remember { mutableStateOf(0) }   // 0 关，1 每月，2 每年
@@ -531,6 +532,31 @@ fun MineScreen(
 
         Spacer(Modifier.height(12.dp))
 
+        // ---------- 账本维护 ----------
+        DzCard {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { dedupeOpen = true }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("清理重复记录", style = MaterialTheme.typography.titleMedium, color = Dz.Ink)
+                    Text(
+                        "同一笔被读了两次、账上多一条时用这个",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Dz.InkFaint,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Text("›", style = MaterialTheme.typography.titleMedium, color = Dz.InkFaint)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         // ---------- 预算 ----------
         DzCard {
             Text("预算", style = MaterialTheme.typography.titleLarge, color = Dz.Ink)
@@ -840,6 +866,10 @@ fun MineScreen(
                 }
             }
         }
+    }
+
+    if (dedupeOpen) {
+        DedupeDialog(onClose = { dedupeOpen = false })
     }
 
     // ---------- 次级页面 ----------

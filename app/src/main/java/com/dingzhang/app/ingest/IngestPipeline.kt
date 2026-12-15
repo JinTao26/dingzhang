@@ -110,6 +110,9 @@ object IngestPipeline {
         ).any { t == it || t.startsWith(it) }
     }
 
+    /** 这个名字是不是「谁收的钱说不清」。去重工具要按同一套标准判断，别两处各写一份 */
+    fun looksGenericPayee(s: String): Boolean = isWeakPayee(s) || isChannelOnlyPayee(s)
+
     private fun isWeakPayee(s: String): Boolean {
         val t = s.trim()
         if (t.isEmpty() || isGenericPayee(t)) return true
@@ -234,6 +237,13 @@ object IngestPipeline {
             }
         }
         if (dup != null) {
+            // 一边读到交易单号、另一边没读到，是「同一笔被两个页面各读一遍」最典型的形状：
+            // 支付宝的结果页只印金额，详情页才印单号。用户先停在结果页、过几分钟又从账单里点开详情，
+            // 两次相隔超过 90 秒，按同通道窗口永远判不成同一笔，账单上就多出一笔。
+            // 这种形状放宽到 20 分钟 —— 一个商户不可能给出两笔「一笔有单号、一笔没有」的同额消费。
+            val oneSideNoNumber = (c.externalId == null) != (dup.externalId == null)
+            val nearSameTx = oneSideNoNumber && gap <= DUP_WINDOW_MS
+
             val incomingIsBill = c.source == Source.BILL_IMPORT
             val existingIsBill = dup.source == Source.BILL_IMPORT
             val gap = abs(dup.occurredAt - c.occurredAt)
@@ -293,7 +303,14 @@ object IngestPipeline {
                     Log.d(TAG, "同一页重复读到，跳过 " + c.payee + " " + (c.amountCents / 100.0))
                     return Outcome(false, "同一页重复读到，已跳过", dup, merged = true)
                 }
-                gap <= (if (dup.source == c.source) SAME_CHANNEL_STRICT_MS else DUP_STRICT_MS) -> {
+                gap <= (if (nearSameTx) DUP_WINDOW_MS
+                        else if (dup.source == c.source) SAME_CHANNEL_STRICT_MS
+                        else DUP_STRICT_MS) -> {
+                    // 单号只在新这条上：补进旧记录。以后再遇到同单号的，一眼就能认出来是同一笔
+                    if (c.externalId != null && dup.externalId == null) {
+                        dao.updateExternalId(dup.id, c.externalId)
+                        Log.d(TAG, "补上交易单号 #${dup.id}")
+                    }
                     // 同一笔钱被两条通道各记了一次。先记的那条常常只有泛称
                     // （银行短信里压根没有商户名），这次来了真名就顺手补上，
                     // 不必等用户去导账单
