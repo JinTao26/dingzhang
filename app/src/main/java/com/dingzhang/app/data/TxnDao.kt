@@ -11,7 +11,6 @@ import com.dingzhang.app.core.model.Txn
 import com.dingzhang.app.core.model.TxnKind
 import com.dingzhang.app.core.model.TxnStatus
 import com.dingzhang.app.core.model.Wallet
-import kotlin.math.abs
 
 class TxnDao(private val helper: DbHelper) {
 

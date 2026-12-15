@@ -6,7 +6,6 @@ import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.dingzhang.app.DingZhangApp
 
 /**
  * 通道 B：无障碍服务。

@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -54,7 +53,6 @@ import com.dingzhang.app.core.model.Categories
 import com.dingzhang.app.core.model.CategoryTotal
 import com.dingzhang.app.core.model.Dates
 import com.dingzhang.app.core.model.Money
-import com.dingzhang.app.core.model.Source
 import com.dingzhang.app.core.model.Txn
 import com.dingzhang.app.ui.UndoBuffer
 import com.dingzhang.app.core.model.TxnKind

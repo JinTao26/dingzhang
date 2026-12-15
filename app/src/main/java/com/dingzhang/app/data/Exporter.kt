@@ -3,7 +3,6 @@ package com.dingzhang.app.data
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import com.dingzhang.app.core.model.LearnedRule
 import com.dingzhang.app.core.model.Source
 import com.dingzhang.app.core.model.Txn
 import com.dingzhang.app.core.model.TxnKind
