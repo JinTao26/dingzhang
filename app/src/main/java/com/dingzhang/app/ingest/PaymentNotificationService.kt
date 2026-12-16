@@ -4,7 +4,6 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import com.dingzhang.app.DingZhangApp
 import com.dingzhang.app.core.model.Source
 
 /**

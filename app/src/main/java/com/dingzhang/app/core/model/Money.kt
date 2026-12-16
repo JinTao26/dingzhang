@@ -4,8 +4,10 @@ import android.util.Log
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -91,17 +93,27 @@ object Money {
 
 object Dates {
 
-    private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale.CHINA)
-    private val fullFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
-    private val monthFmt = SimpleDateFormat("yyyy-MM", Locale.CHINA)
+    /**
+     * 这几个日期格式是单例，会被 UI 和后台记账线程同时用。
+     * SimpleDateFormat 不是线程安全的：两个线程同时 format 会互相污染 Calendar，
+     * 偶发的「日期串成 xxxx-xx-xxTxx:xx」或空指针崩溃就是它。
+     * DateTimeFormatter 不可变、线程安全，输出格式与原来完全一致。
+     */
+    private val zone: ZoneId = ZoneId.systemDefault()
+    private val dayFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+    private val fullFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    private val monthFmt = DateTimeFormatter.ofPattern("yyyy-MM")
+
+    private fun fmt(f: DateTimeFormatter, ts: Long): String =
+        f.format(Instant.ofEpochMilli(ts).atZone(zone))
 
     val weekNames = arrayOf("日", "一", "二", "三", "四", "五", "六")
 
-    fun dayOf(ts: Long): String = dayFmt.format(Date(ts))
-    fun monthOf(ts: Long): String = monthFmt.format(Date(ts))
-    fun timeOf(ts: Long): String = timeFmt.format(Date(ts))
-    fun fullOf(ts: Long): String = fullFmt.format(Date(ts))
+    fun dayOf(ts: Long): String = fmt(dayFmt, ts)
+    fun monthOf(ts: Long): String = fmt(monthFmt, ts)
+    fun timeOf(ts: Long): String = fmt(timeFmt, ts)
+    fun fullOf(ts: Long): String = fmt(fullFmt, ts)
 
     fun weekdayOf(ts: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = ts }

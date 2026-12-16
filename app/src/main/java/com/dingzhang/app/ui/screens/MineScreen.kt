@@ -25,12 +25,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,7 +64,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import com.dingzhang.app.DingZhangApp
 import com.dingzhang.app.BuildConfig
-import com.dingzhang.app.core.model.Categories
 import com.dingzhang.app.core.model.Dates
 import com.dingzhang.app.core.model.Money
 import com.dingzhang.app.data.Exporter
@@ -1844,75 +1841,6 @@ private fun HelpPage(onClose: () -> Unit) {
             )
         }
         Spacer(Modifier.height(24.dp))
-    }
-}
-
-/** 一条路径。state：1 已开启、0 未开启、-1 没有系统状态可查。 */
-@Composable
-private fun GuideStep(
-    no: String,
-    title: String,
-    path: String,
-    state: Int,
-    actionLabel: String,
-    onGo: () -> Unit
-) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$no $title",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Dz.Ink
-            )
-            if (state == 1) {
-                Text(
-                    "已开启",
-                    fontSize = 12.5.sp,
-                    color = Dz.Mint,
-                    modifier = Modifier.padding(start = 6.dp)
-                )
-            } else if (state == 0) {
-                Text(
-                    "未开启",
-                    fontSize = 12.5.sp,
-                    color = Dz.Warn,
-                    modifier = Modifier.padding(start = 6.dp)
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (state != 1) {
-                TextButton(
-                    onClick = onGo,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 8.dp, vertical = 0.dp
-                    )
-                ) {
-                    Text(actionLabel, fontSize = 12.sp, color = Dz.SakuraDeep)
-                }
-            }
-        }
-        Text(
-            path,
-            fontSize = 12.sp,
-            color = Dz.InkSoft,
-            lineHeight = 18.sp,
-            modifier = Modifier.padding(top = 3.dp)
-        )
-    }
-}
-
-/** 保活设置大多挂在应用信息页里，从这里进最快。 */
-private fun openAppInfo(ctx: Context) {
-    try {
-        ctx.startActivity(
-            Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + ctx.packageName)
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    } catch (e: Exception) {
-        Toast.makeText(ctx, "打不开应用信息，请到系统设置里找叮账", Toast.LENGTH_LONG).show()
     }
 }
 
