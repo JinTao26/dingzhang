@@ -2,9 +2,9 @@ package com.dingzhang.app.ingest
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * 采集现场记录。
@@ -34,7 +34,9 @@ object IngestLog {
     private const val KEY_OLD = "lines"
 
     private var prefs: SharedPreferences? = null
-    private val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.CHINA)
+    /** 后台采集线程和界面都会调 pretty()，不能用线程不安全的 SimpleDateFormat */
+    private val zone: ZoneId = ZoneId.systemDefault()
+    private val fmt = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
 
     fun init(c: Context) {
         if (prefs == null) {
@@ -95,7 +97,7 @@ object IngestLog {
         val parts = line.split("|", limit = 4)
         if (parts.size < 3) return line
         val at = parts[0].toLongOrNull() ?: 0L
-        val time = fmt.format(Date(at))
+        val time = fmt.format(Instant.ofEpochMilli(at).atZone(zone))
         val src = parts[1].trim()
         val result = parts[2].trim()
         val detail = parts.getOrElse(3) { "" }.trim()
