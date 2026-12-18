@@ -165,6 +165,26 @@ object PaymentAccessibilityParser {
         val at: Long
     )
 
+    /**
+     * 收银台上除了商户名，还有一堆按钮和选项文字。
+     * 猜商户名的时候它们会被当成店名抓走 —— 采集记录里那些
+     * 「请选择就餐方式 20.0 元」「暂时不用 20.0 元」就是猜错了。
+     * 拿着这种名字记账，用户看到的是一笔「请选择就餐方式」的支出。
+     */
+    private val uiNoise = listOf(
+        "请选择", "暂时不用", "加载中", "确认付款", "更改付款方式", "付款方式", "收银台",
+        "立即付款", "去支付", "提交订单", "正在付款", "付款中", "支付方式", "选择",
+        "返回", "取消", "确定", "添加", "切换", "查看详情", "完成", "关闭", "我知道了",
+        "余额", "银行卡", "信用卡", "花呗", "余额宝", "零钱", "添加银行卡", "使用新卡"
+    )
+
+    /** 这串文字是人类界面上的按钮/选项，不是商户名 */
+    fun isUiNoise(s: String): Boolean {
+        val t = s.trim()
+        if (t.length <= 1) return true
+        return uiNoise.any { t == it || (t.startsWith(it) && t.length <= it.length + 2) }
+    }
+
     /** 收银台/付款中的页面特征 */
     private val pendingCues = listOf(
         "正在付款", "付款中", "更改付款方式", "付款方式", "收银台",
@@ -192,8 +212,8 @@ object PaymentAccessibilityParser {
         if (amount <= 0 || amount > 10_000_000_00L) return null
         val payee = findValue(texts, payeeLabels)
             ?.let { IngestPipeline.cleanPayee(it) }
-            ?.takeIf { it.length >= 2 }
-            ?: IngestPipeline.guessPayeeFromLines(texts)
+            ?.takeIf { it.length >= 2 && !isUiNoise(it) }
+            ?: IngestPipeline.guessPayeeFromLines(texts)?.takeIf { !isUiNoise(it) }
             ?: return null
         val account = findValue(texts, accountLabels)?.take(20).orEmpty()
         Log.d("A11y", "收银台记下待用：$payee $amount（$wallet）")
@@ -202,6 +222,37 @@ object PaymentAccessibilityParser {
 
     /** 收银台记下的那一单还有效多久。超过就别再往上套了 */
     private const val PENDING_TTL_MS = 120_000L
+
+    /**
+     * 结果页一个字都读不出来时，用收银台那单补记。
+     *
+     * 新版支付宝的支付结果页是自绘的，整页没有一个文字节点 ——
+     * 采集记录里「窗口里没有文字节点 / com.eg.android.AlipayGphone」就是它。
+     * 这一页恰恰是付款成功才出现的，而两分钟内的收银台页已经写着「谁、多少钱」，
+     * 一直等下去这笔就永远丢了。
+     *
+     * 记成支出、来源仍是无障碍。之后从账单点进详情拿到交易单号，
+     * 会被判重合并到这一条上（见 IngestPipeline 的 nearSameTx），不会变成两笔。
+     */
+    fun captureFromPending(pkg: String, p: Pending, now: Long): Captured? {
+        if (now - p.at > PENDING_TTL_MS) return null
+        if (p.amountCents <= 0) return null
+        val wallet = when (pkg) {
+            PaymentNotifierParser.PKG_WECHAT -> Wallet.WECHAT
+            PaymentNotifierParser.PKG_ALIPAY -> Wallet.ALIPAY
+            else -> return null
+        }
+        return Captured(
+            amountCents = p.amountCents,
+            wallet = wallet,
+            payee = p.payee,
+            source = Source.ACCESSIBILITY,
+            occurredAt = p.at,
+            raw = "结果页无文字，按收银台补记：${p.payee} ${p.amountCents / 100.0} 元",
+            account = p.account,
+            kindHint = TxnKind.EXPENSE
+        )
+    }
 
     /**
      * @param texts 页面上抓到的所有可见文本，按遍历顺序

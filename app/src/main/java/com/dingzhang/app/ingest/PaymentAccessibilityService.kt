@@ -24,6 +24,8 @@ class PaymentAccessibilityService : AccessibilityService() {
 
     /** 刚看过的收银台页：只用来给随后那张「支付成功」页补金额和商户，2 分钟作废 */
     private var pendingPay: PaymentAccessibilityParser.Pending? = null
+    /** 上一次写进采集记录的收银台内容，同一单只写一行，别刷屏 */
+    private var lastPendingLog = ""
     private val handler = Handler(Looper.getMainLooper())
     /** 三次采样的时间点（相对第一次事件）。 */
     // 淘宝闪购、美团这类「点了确认就直接扣」的付款页，往往只闪一下：
@@ -294,6 +296,26 @@ class PaymentAccessibilityService : AccessibilityService() {
         }
 
         if (texts.isEmpty()) {
+            // 新版支付宝的结果页是自绘的，整页没有一个文字节点。
+            // 这一页偏偏是付款成功才会出现，而两分钟内的收银台页已经写着「谁、多少钱」。
+            // 手上那单还有效、又确实是新窗口换过来的，就直接记上 ——
+            // 不然用户付完，账永远停在「窗口里没有文字节点」。
+            val pend = pendingPay
+            // 只有「页面确实换了一张」才算结果页：内容变化事件在同一个页面上会连刷，
+            // 拿它去补记，等于收银台自己还没走完就把账记了
+            val newWindow = lastEventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                lastEventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+            val cap = if (pend != null && newWindow && now - pend.at >= 800L) {
+                PaymentAccessibilityParser.captureFromPending(pkg, pend, now)
+            } else null
+            if (cap != null) {
+                pendingPay = null
+                IngestLog.add(
+                    "无障碍", "结果页无文字，按收银台补记",
+                    "${cap.payee} ${cap.amountCents / 100.0} 元"
+                )
+                return commit(cap, now)
+            }
             IngestLog.add("无障碍", "窗口里没有文字节点", "共 ${roots.size} 个窗口 / $pkg")
             return false
         }
@@ -309,14 +331,23 @@ class PaymentAccessibilityService : AccessibilityService() {
 
         // 这一页是收银台/付款中：先把商户和金额记下手，等结果页。不记账。
         if (captured == null && PaymentAccessibilityParser.hostDisplayName(pkg) == null) {
-            val sniffed = PaymentAccessibilityParser.sniffPending(pkg, texts, now)
-            if (sniffed != null) {
-                pendingPay = sniffed
-                IngestLog.add(
-                    "无障碍", "收银台页（等结果页）",
-                    "${sniffed.payee} ${sniffed.amountCents / 100.0} 元"
-                )
-                return false
+            // 页面上明写着取消/失败，刚才那一单就没有付成，别留着它去补记
+            val flatAll = texts.joinToString(" ")
+            if (cancelCues.any { flatAll.contains(it) }) {
+                pendingPay = null
+                lastPendingLog = ""
+            } else {
+                val sniffed = PaymentAccessibilityParser.sniffPending(pkg, texts, now)
+                if (sniffed != null) {
+                    pendingPay = sniffed
+                    val line = "${sniffed.payee} ${sniffed.amountCents / 100.0} 元"
+                    // 同一单会被连续好几页重复识别，只写第一行，别把 12 条的位置占满
+                    if (line != lastPendingLog) {
+                        lastPendingLog = line
+                        IngestLog.add("无障碍", "收银台页（等结果页）", line)
+                    }
+                    return false
+                }
             }
         }
 
@@ -355,6 +386,14 @@ class PaymentAccessibilityService : AccessibilityService() {
             return false
         }
 
+        return commit(captured, now)
+    }
+
+    /**
+     * 同一页可能被反复触发解析，这里按页面指纹挡重复，再交给后台入库。
+     * 抽出来是因为「结果页没文字、用收银台补记」那条路也要走同一套。
+     */
+    private fun commit(captured: Captured, now: Long): Boolean {
         // 同一个页面可能被反复解析（窗口内容变化会连续触发），按页面指纹挡一下。
         // 有交易单号就用单号；没有就用「秒」，不用「分钟」——
         // 分钟级指纹会把同一分钟内同店同金额的两笔真实消费当成同一页，第二笔直接被挡掉。
@@ -381,12 +420,21 @@ class PaymentAccessibilityService : AccessibilityService() {
                 },
                 "${captured.payee} ${captured.amountCents / 100.0} 元 · ${outcome.reason}"
             )
-            if (outcome.accepted) pendingPay = null
+            if (outcome.accepted) {
+                pendingPay = null
+                lastPendingLog = ""
+            }
         }
         // 记完什么都不弹。用户要的是「无感」：付完钱该干嘛干嘛，账已经躺在里面了。
         // 只有预算超线这种用户主动要求的事才发通知（见 core/BudgetAlert）。
         return true
     }
+
+    /** 页面上出现这些字，说明这一单没付成 */
+    private val cancelCues = listOf(
+        "支付失败", "付款失败", "支付已取消", "已取消", "取消支付", "交易取消",
+        "未完成付款", "支付超时", "订单已关闭", "余额不足"
+    )
 
     /**
      * 取这个 App 当前所有可读窗口的根节点。
