@@ -23,7 +23,7 @@ import java.time.ZoneId
 object BankAlertParser {
 
     private val bankSign = Regex("""【(.+?)】""")
-    private val amountRe = Regex("""([0-9][0-9,]{0,12}(?:\.[0-9]{1,2})?)\s*元""")
+    private val amountRe = Regex("""([0-9][0-9,]{0,12}(?:\.[0-9]{1,2})?)\s*[元圆]""")
     /** 有的银行不写「元」，直接「¥1.48」。没有这一条，整类都认不出 */
     private val amountYenRe = Regex("""(?:¥|￥)\s*([0-9][0-9,]{0,12}(?:\.[0-9]{1,2})?)""")
     /**
@@ -32,6 +32,11 @@ object BankAlertParser {
      * 这是这条银行通道「从来没成功过」的最主要原因。
      */
     private val amountRmbRe = Regex("""人民币\s*([-+]?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
+    /**
+     * 宁波银行公众号把币种写在数字后面：「收入(转账)8980.88人民币」。
+     * 上面几条要么要「元」、要么币种在前，于是 8980 的入账被判成「没读到金额」。
+     */
+    private val amountRmbSuffixRe = Regex("""([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*人民币""")
     /**
      * 只写「+5,000.00」的写法：既没有「元」，也没有币种。
      * 必须带方向号才认，否则日期、尾号、流水号全会撞进来。
@@ -112,6 +117,7 @@ object BankAlertParser {
             ?: amountRe.find(head)?.groupValues?.get(1)
             ?: amountYenRe.find(head)?.groupValues?.get(1)
             ?: amountRmbRe.find(head)?.groupValues?.get(1)
+            ?: amountRmbSuffixRe.find(head)?.groupValues?.get(1)
 
         var sign: Char? = null
         if (amountText == null) {
