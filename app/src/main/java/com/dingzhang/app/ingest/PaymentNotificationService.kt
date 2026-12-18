@@ -193,9 +193,11 @@ class PaymentNotificationService : NotificationListenerService() {
         }
         // 银行这条：不管认没认出来，原文都先存一条。
         // 认出来了是「这笔从哪句话读的」的证据；没认出来就进「未识别」收件箱，
-        // 用户能看到、能一键补记，而不是像以前那样静默消失。
+        // 用户能看到原文，而不是像以前那样静默消失。
         if (isBank) {
-            val sender = bankSender!!
+            // isBank 就是按 bankSender 非空算的，这里的 ?: return 只是别让编译器
+            // 逼出 !! —— 通知回调里抛异常，整个监听服务会跟着挂掉
+            val sender = bankSender ?: return
             val bodyAll = listOf(title, text, bigText).filter { it.isNotBlank() }.joinToString(" ")
             val hint = captured?.kindHint?.db.orEmpty()
             if (captured == null) {
