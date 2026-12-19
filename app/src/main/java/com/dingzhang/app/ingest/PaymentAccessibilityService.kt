@@ -27,7 +27,7 @@ class PaymentAccessibilityService : AccessibilityService() {
     /** 上一次写进采集记录的收银台内容，同一单只写一行，别刷屏 */
     private var lastPendingLog = ""
     private val handler = Handler(Looper.getMainLooper())
-    /** 三次采样的时间点（相对第一次事件）。 */
+    /** 四次采样的时间点（相对第一次事件）。 */
     // 淘宝闪购、美团这类「点了确认就直接扣」的付款页，往往只闪一下：
     // 150ms 才去看第一次，页面已经跳回订单页了。第一次提到 80ms，
     // 后面再补两次晚的 —— 有的页面是 WebView，文字是慢慢渲染出来的
@@ -122,7 +122,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         ChannelHealth.markAlive("a11y")
 
         // 事件刚到这一刻是唯一能百分之百拿到这一页的时机。
-        // 等 0.15s 之后再去 getWindows()，页面可能已经切走、或被系统权限弹窗盖住，
+        // 事件一到隔 80ms 再去 getWindows()，页面可能已经切走、或被系统权限弹窗盖住，
         // 拿到就是一个空列表 —— 现场看到的一整屏「没有可读的窗口」就是这么来的。
         // 内容变化事件最快 120ms 一次，每次都走一遍整棵树太重，这里限一下频率
         // 购物 App 的页面变化极其密集（商品页、列表页一直在刷），限流放宽一点；
@@ -132,7 +132,7 @@ class PaymentAccessibilityService : AccessibilityService() {
 
         // 「支付成功」这几个字出现在事件里的那一瞬间，是这一页唯一确定还活着的时刻。
         // 小程序支付页是在微信自己的容器里刷新页面内容的 —— 不换窗口，事件类型是「内容变化」，
-        // 而且用户常常一付完就切走。撞上限流被挡掉、等 0.15 秒再采样，前台已经是别的 App，
+        // 而且用户常常一付完就切走。撞上限流被挡掉、等 80ms 再采样，前台已经是别的 App，
         // 可读窗口里连微信都没有。这类事件不管限流，当场抓。
         val urgentCues = listOf(
             "支付成功", "付款成功", "支付完成", "付款完成", "交易成功",
@@ -169,7 +169,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         }
 
         // 拿到东西就当场判一次，不等采样。支付结果页只活一两秒，
-        // 用户付完立刻退出的话，0.15 秒后的第一次采样已经读不到它了。
+        // 用户付完立刻退出的话，80ms 后的第一次采样已经读不到它了。
         if (snapped) {
             val p = pkg
             worker.execute { runCatching { parsePage(p) } }
@@ -179,10 +179,10 @@ class PaymentAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 连打三次采样：0.15s / 0.45s / 1.0s，哪次抓到就停。
+     * 连打四次采样：80ms / 300ms / 900ms / 1800ms，哪次抓到就停。
      *
-     * 支付结果页只停留一两秒（用户点「完成」就关了），固定等 350ms 一次采样太赌运气：
-     * 早了页面还没渲染完，晚了页面已经没了。三次窗口覆盖「刚出现」到「快要关掉」。
+     * 支付结果页只停留一两秒（用户点「完成」就关了），只在固定一个时刻采样太赌运气：
+     * 早了页面还没渲染完，晚了页面已经没了。四次采样覆盖「刚出现」到「快要关掉」。
      */
     private fun scheduleProbe(pkg: String) {
         // 同一个 App 正在采样中，就让它自己走完，别被密集的内容变化回调无限重排
@@ -235,7 +235,7 @@ class PaymentAccessibilityService : AccessibilityService() {
     private fun parsePage(pkg: String): Boolean {
         if (!IngestPipeline.isReady) IngestPipeline.init(applicationContext)
 
-        // 等了 350ms，用户可能已经切到别的 App。窗口和事件包名对不上，
+        // 采样时用户可能已经切到别的 App。窗口和事件包名对不上，
         // 就拿错页面去解析了（微信记的成了支付宝的页面），所以先对一次。
         var roots = rootsFor(pkg)
         if (roots.isEmpty()) {
