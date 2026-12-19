@@ -389,6 +389,19 @@ object PaymentAccessibilityParser {
 
     fun hostDisplayName(pkg: String): String? = EMBEDDED_HOSTS[pkg]
 
+    /**
+     * 购物 App 内嵌调起的第三方支付 SDK 的窗口包名。
+     *
+     * 京东外卖、部分外卖/电商付钱走的是小米支付，收银台和结果页那一层的窗口
+     * 属于 com.mipay.wallet —— 既不是宿主包名，也不是微信/支付宝。
+     * 以前只认「宿主 + 微信 + 支付宝」，读到的就只剩
+     * 「没有可读的窗口（可读窗口 6 个：com.mipay.wallet…）」，这一笔永远记不上。
+     */
+    val PAY_SDK_PKGS = setOf(
+        "com.mipay.wallet",  // 小米支付
+        "com.unionpay"       // 云闪付
+    )
+
     /** 已经付完。必须命中最少一个，而且一个反例都不能有。 */
     private val embeddedDoneCues = listOf(
         "支付成功", "付款成功", "交易成功", "支付完成", "付款完成", "交易完成",

@@ -244,7 +244,8 @@ class PaymentAccessibilityService : AccessibilityService() {
             pendingRoot?.let { r ->
                 // 快照窗口可能本身就是支付宝/微信那一层（购物 App 内嵌付款），一样算数
                 val accept = if (PaymentAccessibilityParser.hostDisplayName(pkg) != null)
-                    setOf(pkg, PaymentNotifierParser.PKG_ALIPAY, PaymentNotifierParser.PKG_WECHAT)
+                    setOf(pkg, PaymentNotifierParser.PKG_ALIPAY, PaymentNotifierParser.PKG_WECHAT) +
+                        PaymentAccessibilityParser.PAY_SDK_PKGS
                 else setOf(pkg)
                 if (r.packageName?.toString() in accept) roots = listOf(r)
             }
@@ -277,8 +278,16 @@ class PaymentAccessibilityService : AccessibilityService() {
         // 能读到窗口说明服务确实活着一一这一笔心跳比任何「开关是开的」都可信
         ChannelHealth.markAlive("a11y")
 
+        // SDK 的收银台/结果页才是「这一笔」的页面。跟宿主的商品页、订单页混成一份文本，
+        // 页面上就会出现好几个价格（闸三整页丢弃），金额也可能抓到订单原价。
+        // 但 SDK 窗口有时是常驻的后台窗口、一个字都没有，这时必须回退到宿主页面，
+        // 否则京东自家的收银台和结果页永远读不到。
+        val sdkRoots = roots.filter { it.packageName?.toString() in PaymentAccessibilityParser.PAY_SDK_PKGS }
         val texts = ArrayList<String>(200)
-        roots.forEach { collectTexts(it, texts, 0) }
+        sdkRoots.forEach { collectTexts(it, texts, 0) }
+        if (texts.isEmpty()) {
+            roots.forEach { r -> if (sdkRoots.none { it === r }) collectTexts(r, texts, 0) }
+        }
 
         // 现在这一页不像支付页，但事件刚发生时那一页像 —— 用当时抄的那份。
         // 支付结果页停留一两秒就没了，晚一点读到的已经是别的页面了。
@@ -485,23 +494,26 @@ class PaymentAccessibilityService : AccessibilityService() {
         // 购物 App 在自家页面里唤起支付宝/微信 SDK 付款时，收银台那一层的窗口
         // 包名常常是支付宝或微信自己的。只认宿主包名，就只能读到下面那层商品页，
         // 收银台和结果页永远是「没有可读的窗口」。
-        val accept = if (PaymentAccessibilityParser.hostDisplayName(pkg) != null) {
+        val isHost = PaymentAccessibilityParser.hostDisplayName(pkg) != null
+        val accept = if (isHost) {
             setOf(pkg, PaymentNotifierParser.PKG_ALIPAY, PaymentNotifierParser.PKG_WECHAT)
         } else {
             setOf(pkg)
         }
+        // 京东外卖这类走的是小米支付：窗口属于 com.mipay.wallet，上面两组都盖不住
+        val sdk = if (isHost) PaymentAccessibilityParser.PAY_SDK_PKGS else emptySet<String>()
 
         val out = ArrayList<AccessibilityNodeInfo>(4)
-        rootInActiveWindow?.let { r ->
-            if (r.packageName?.toString() in accept && out.none { it === r }) out.add(r)
+        fun take(r: AccessibilityNodeInfo?) {
+            val name = r?.packageName?.toString() ?: return
+            if ((name in accept || name in sdk) && out.none { it === r }) out.add(r)
         }
-        runCatching {
-            windows?.forEach { w ->
-                val r = w?.root ?: return@forEach
-                if (r.packageName?.toString() in accept && out.none { it === r }) out.add(r)
-            }
-        }
-        return out
+        take(rootInActiveWindow)
+        runCatching { windows?.forEach { w -> take(w?.root) } }
+
+        // SDK 窗口排前面：那段文本才是「这一笔」的页面
+        val sdkFirst = out.filter { it.packageName?.toString() in sdk }
+        return if (sdkFirst.isEmpty()) out else sdkFirst + out.filter { r -> sdkFirst.none { it === r } }
     }
 
     /** 判断这页「像是在付钱」，只用于决定要不要留诊断日志。 */
