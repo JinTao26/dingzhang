@@ -248,7 +248,7 @@ object IngestPipeline {
             when {
                 // 官方账单是权威数据，回头把通知/无障碍记的那笔补全成「已对账」
                 incomingIsBill && !existingIsBill -> {
-                    // 账单是官方流水，商户名以账单为准，直接覆盖通知/短信记的那个
+                    // 账单是官方流水，商户名以账单为准，直接覆盖通知记的那个
                     dao.promoteToMatched(dup.id, c.billNo ?: c.externalId, payee, c.account)
                     // 商户名换了，分类也该按新名字重算一遍（用户手动改过的不动）
                     if (!dup.categoryLocked && payee.isNotBlank()) {
@@ -310,7 +310,7 @@ object IngestPipeline {
                         Log.d(TAG, "补上交易单号 #${dup.id}")
                     }
                     // 同一笔钱被两条通道各记了一次。先记的那条常常只有泛称
-                    // （银行短信里压根没有商户名），这次来了真名就顺手补上，
+                    // （银行提醒里压根没有商户名），这次来了真名就顺手补上，
                     // 不必等用户去导账单
                     // 旧名字是泛称或不像店名，新名字更像店名 —— 才允许覆盖
                     // 第二种情况：旧名字只是「钱从哪走」，不是「花在哪」。
