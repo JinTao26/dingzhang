@@ -51,7 +51,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 应用内更新：把下到「应用专属目录」的 APK 交给系统安装器读 -->
+            <!-- 长按桌面图标弹出的快捷菜单 -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- 应用内更新：把下到「应用专属目录」的 APK 交给系统安装器读 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -61,12 +67,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-
-        <!-- 长按桌面图标弹出的快捷菜单 -->
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
-        </activity>
 
         <!-- 长按图标「分享给朋友」用的透明壳，弹完分享面板就退出 -->
         <activity
