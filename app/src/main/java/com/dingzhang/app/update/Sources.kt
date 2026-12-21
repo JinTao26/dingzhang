@@ -14,7 +14,7 @@ import java.net.URL
  * 下载线路。
  *
  * GitHub 的 Release 资源实际在 `objects.githubusercontent.com` 上，
- * 国内经常连到一半就断 —— 表现就是「点了下载，通知栏那条进度条不动」。
+ * 国内经常连到一半就断 —— 表现就是「点了下载，进度条看了半天一直不动」。
  *
  * 做法是「谁先答话走谁」：把直链和几个镜像一起探一遍（只发 HEAD，几毫秒），
  * 哪条先回 200/206 就用哪条，都不通就退回直链。用户不需要知道镜像是什么，
@@ -31,9 +31,6 @@ object Sources {
         "https://ghfast.top/",
         "https://gh-proxy.com/"
     )
-
-    /** 除了直链，还有几条后备 */
-    val mirrorCount: Int get() = mirrors.size
 
     /**
      * 一条链接的全部走法：直链在前，镜像依次跟上。
