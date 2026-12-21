@@ -210,45 +210,12 @@ private fun loadAppData(month: String): AppData {
 }
 
 /**
- * 点「去下载」走两条路：
- * 优先交给系统下载管理器 —— 通知栏有一条带进度的通知，下完点一下直接装；
- * 入队失败（没有下载管理器、被系统禁用）才退回浏览器打开直链。
+ * 点「下载更新」：在弹窗里直接下、下完在弹窗里点「安装更新」。
+ * 进度和失败都看 UpdateDownloader.state，这里只负责开下载。
  */
 private fun openRelease(ctx: android.content.Context, r: UpdateChecker.Result, skip: Int = 0) {
-    val apk = r.apkUrl
-    if (apk != null) {
-        // 直接入队，交给系统下载器走 GitHub 原始地址，不测速、不套镜像：
-        // 测速那一步自己就要先连上读 64KB，赶上线路慢，点完按钮还没动静，
-        // 还不如立刻把进度条甩到通知栏里。
-        UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk, skip) { ok ->
-            if (ok) {
-                android.widget.Toast.makeText(
-                    ctx,
-                    "正在下载，进度看通知栏，下完点那条通知就能装",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            } else {
-                openInBrowser(ctx, apk, r.pageUrl)
-            }
-        }
-        return
-    }
-    openInBrowser(ctx, r.pageUrl, r.pageUrl)
-}
-
-private fun openInBrowser(ctx: android.content.Context, url: String, pageForHint: String) {
-    try {
-        ctx.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    } catch (e: Exception) {
-        android.widget.Toast.makeText(
-            ctx,
-            "打不开浏览器。可以手动打开这个地址下载：" + pageForHint,
-            android.widget.Toast.LENGTH_LONG
-        ).show()
-    }
+    val apk = r.apkUrl ?: return
+    UpdateDownloader.startAsync(ctx, r.latestVersion.orEmpty(), apk, skip)
 }
 
 /** 只开浏览器看页面（不下载），给「完整说明」用 */
@@ -338,7 +305,6 @@ fun AppRoot() {
             },
             onDownload = {
                 openRelease(ctx, r)
-                autoUpdate = null
             },
             onOpenPage = { openPageOnly(ctx, r.pageUrl) },
             // 卡住了就换下一条线路，弹窗不关，用户连点几下就换着试完了
