@@ -166,8 +166,7 @@ object Dates {
             .trim()
         val patterns = listOf(
             "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd",
-            "yyyy-M-d HH:mm:ss", "yyyy-M-d HH:mm", "yyyy-M-d",
-            "yyyy-MM-dd HH:mm:ss.SSS"
+            "yyyy-M-d HH:mm:ss", "yyyy-M-d HH:mm", "yyyy-M-d"
         )
         for (p in patterns) {
             try {
