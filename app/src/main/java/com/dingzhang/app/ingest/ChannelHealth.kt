@@ -75,18 +75,6 @@ object ChannelHealth {
         false
     }
 
-    /**
-     * 勾着，但很久没收到过任何事件 —— 多半是被系统停了。
-     * 只在「以前收到过」时才判断，避免刚装好还没用过就误报。
-     */
-    /**
-     * 授权「掉了」：以前确实跑过（有心跳落盘），现在系统里却勾不上了。
-     *
-     * 这跟「从来不认识这功能」是两回事 —— 前者要提醒，后者闭嘴。
-     * 澎湃/EMUI 这类系统会自己关无障碍：闲置自动关闭、省电模式、
-     * 安全中心一键清理、重启后受限设置重置，都会出现这种情况。
-     * 用户那边只会觉得「怎么又突然不记了」，所以首页要说一句。
-     */
     /** 我们自己那个无障碍服务的组件名，写进系统设置时要用这种 "包名/类名" 形式 */
     private fun a11yComponent(ctx: Context): String =
         android.content.ComponentName(ctx, PaymentAccessibilityService::class.java)
@@ -124,6 +112,14 @@ object ChannelHealth {
         }
     }
 
+    /**
+     * 授权「掉了」：以前确实跑过（有心跳落盘），现在系统里却勾不上了。
+     *
+     * 这跟「从来不认识这功能」是两回事 —— 前者要提醒，后者闭嘴。
+     * 澎湃/EMUI 这类系统会自己关无障碍：闲置自动关闭、省电模式、
+     * 安全中心一键清理、重启后受限设置重置，都会出现这种情况。
+     * 用户那边只会觉得「怎么又突然不记了」，所以首页要说一句。
+     */
     fun a11yRevoked(ctx: Context): Boolean {
         val settings = IngestPipeline.settings ?: return false
         return settings.a11yLastAt > 0L && !a11yEnabled(ctx)

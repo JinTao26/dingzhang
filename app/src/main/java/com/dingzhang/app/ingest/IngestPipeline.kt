@@ -89,13 +89,6 @@ object IngestPipeline {
         raw.orEmpty().filter { it.isLetter() }.take(160)
 
     /**
-     * 「弱商户名」= 泛称，或者压根不像店名（不含店铺词、又太短或太长）。
-     *
-     * 为什么要单独判这个：页面猜错时可能写出「订单支付」「查看详情」这种名字，
-     * 它不是泛称，按老规则就永远不许被覆盖 —— 一笔错名锁死一辈子。
-     * 只要新来的名字更像店名，就允许覆盖；反过来不允许，免得好名字被烂名字冲掉。
-     */
-    /**
      * 这个名字说明的是「钱从哪走」，不是「花在哪」：
      * 微信支付、支付宝、云闪付、银行卡消费 —— 全是通道名，不是商户名。
      * 只有通道名的记录谈不上「记对了」，后面来任何更具体的信息都该覆盖它。
@@ -112,6 +105,13 @@ object IngestPipeline {
     /** 这个名字是不是「谁收的钱说不清」。去重工具要按同一套标准判断，别两处各写一份 */
     fun looksGenericPayee(s: String): Boolean = isWeakPayee(s) || isChannelOnlyPayee(s)
 
+    /**
+     * 「弱商户名」= 泛称，或者压根不像店名（不含店铺词、又太短或太长）。
+     *
+     * 为什么要单独判这个：页面猜错时可能写出「订单支付」「查看详情」这种名字，
+     * 它不是泛称，按老规则就永远不许被覆盖 —— 一笔错名锁死一辈子。
+     * 只要新来的名字更像店名，就允许覆盖；反过来不允许，免得好名字被烂名字冲掉。
+     */
     private fun isWeakPayee(s: String): Boolean {
         val t = s.trim()
         if (t.isEmpty() || isGenericPayee(t)) return true
@@ -133,10 +133,6 @@ object IngestPipeline {
 
     // ------------------------------------------------------------------ 公共入口
 
-    /**
-     * 所有通道的统一入口。
-     * @param cachedRules 批量导入时把规则一次性取出来传进来，避免每行都查一次库。
-     */
     /**
      * 后台提交。
      *
@@ -177,6 +173,10 @@ object IngestPipeline {
         }
     }
 
+    /**
+     * 所有通道的统一入口。
+     * @param cachedRules 批量导入时把规则一次性取出来传进来，避免每行都查一次库。
+     */
     @Synchronized
     fun submit(c: Captured, cachedRules: List<com.dingzhang.app.core.model.LearnedRule>? = null): Outcome {
         val dao = daoRef ?: return Outcome(false, "管道未初始化")
@@ -565,14 +565,6 @@ object IngestPipeline {
     /** 「宁波市北仑区霜语食品店（个体工商户）」——括号里是执照类型，不是店名 */
     private val licenseSuffix = Regex("（(个体工商户|个体户|个人独资|小微企业|有限公司|分公司|经营部|商贸行|企业)）$")
 
-    /**
-     * 把各通道拿到的商户名洗成可读、可复用的形式。
-     * 「微信支付-小杨生煎」-> 「小杨生煎」；「小杨生煎（北仑店）」原样保留（门店信息有用）。
-     */
-    /**
-     * 这一行看着像不像商户名。微信/支付宝的支付卡片常常第一行就直接写店名，
-     * 没有任何「向 XX 付款」的句式，正则会漏，只能逐行判断。
-     */
     private val payeeNoise = listOf(
         "微信支付", "支付宝", "支付成功", "付款成功", "已支付", "支付完成",
         "交易提醒", "账单详情", "账单", "明细", "服务通知", "通知", "收款到账",
@@ -645,6 +637,10 @@ object IngestPipeline {
         return best ?: first
     }
 
+    /**
+     * 把各通道拿到的商户名洗成可读、可复用的形式。
+     * 「微信支付-小杨生煎」-> 「小杨生煎」；「小杨生煎（北仑店）」原样保留（门店信息有用）。
+     */
     fun cleanPayee(raw: String): String {
         var s = raw.trim()
             .replace("\u00a0", " ")

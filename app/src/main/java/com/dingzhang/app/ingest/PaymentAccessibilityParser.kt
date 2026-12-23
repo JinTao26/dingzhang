@@ -579,11 +579,6 @@ object PaymentAccessibilityParser {
     }
 
     /**
-     * 无障碍树里 label 和 value 通常是两个节点：
-     * ["收款方", "小杨生煎", "付款方式", "零钱"]
-     * 也兼容「收款方：小杨生煎」写在同一个节点里的情况。
-     */
-    /**
      * 转账页面上「对方是谁」。微信写「待李梦达确认收款」，支付宝写「转账给XXX」。
      * 抓不到就返回 null，退回正常的商户名逻辑。
      */
@@ -600,6 +595,11 @@ object PaymentAccessibilityParser {
         return null
     }
 
+    /**
+     * 无障碍树里 label 和 value 通常是两个节点：
+     * ["收款方", "小杨生煎", "付款方式", "零钱"]
+     * 也兼容「收款方：小杨生煎」写在同一个节点里的情况。
+     */
     private fun findValue(texts: List<String>, labels: List<String>): String? {
         for (i in texts.indices) {
             val t = texts[i].trim()

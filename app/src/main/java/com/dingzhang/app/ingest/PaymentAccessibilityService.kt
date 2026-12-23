@@ -446,13 +446,6 @@ class PaymentAccessibilityService : AccessibilityService() {
     )
 
     /**
-     * 取这个 App 当前所有可读窗口的根节点。
-     *
-     * 支付结果页常常是盖在聊天页上面的独立窗口（浮层）。只读 rootInActiveWindow
-     * 拿到的是下面那一层，上面那层写着「支付成功」「¥2.00」的窗口永远看不到 ——
-     * 这是之前「扫码付了、账单里没有」的原因之一。
-     */
-    /**
      * 从事件源节点往上爬到窗口根。
      *
      * 这条路不依赖 rootInActiveWindow，也不依赖 getWindows() ——
@@ -490,6 +483,13 @@ class PaymentAccessibilityService : AccessibilityService() {
         }.getOrNull()
     }
 
+    /**
+     * 取这个 App 当前所有可读窗口的根节点。
+     *
+     * 支付结果页常常是盖在聊天页上面的独立窗口（浮层）。只读 rootInActiveWindow
+     * 拿到的是下面那一层，上面那层写着「支付成功」「¥2.00」的窗口永远看不到 ——
+     * 这是之前「扫码付了、账单里没有」的原因之一。
+     */
     private fun rootsFor(pkg: String): List<AccessibilityNodeInfo> {
         // 购物 App 在自家页面里唤起支付宝/微信 SDK 付款时，收银台那一层的窗口
         // 包名常常是支付宝或微信自己的。只认宿主包名，就只能读到下面那层商品页，
@@ -524,7 +524,7 @@ class PaymentAccessibilityService : AccessibilityService() {
         return hasMoney && hasPayWord
     }
 
-    /** 深度优先收集可见文本，限深 12 层、最多 120 条，防止超大页面拖慢主线程。 */
+    /** 深度优先收集可见文本，限深 16 层、最多 160 条，防止超大页面拖慢主线程。 */
     private fun collectTexts(node: AccessibilityNodeInfo?, out: MutableList<String>, depth: Int) {
         if (node == null || depth > 16 || out.size >= 160) return
 
