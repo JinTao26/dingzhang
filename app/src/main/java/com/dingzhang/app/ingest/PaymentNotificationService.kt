@@ -64,6 +64,10 @@ class PaymentNotificationService : NotificationListenerService() {
         val sbn = sbn ?: return
         val pkg = sbn.packageName ?: return
 
+        // 短信通道早已下线：系统短信 App 的通知（106 开头的营销/动账短信）不再进来，
+        // 否则「3.00 元券到账」「88 元消费红包」这类营销短信会被记成一笔账。
+        if (isSmsPackage(pkg)) return
+
         if (!IngestPipeline.isReady) IngestPipeline.init(applicationContext)
         ChannelHealth.markAlive("nls")
         val settings = IngestPipeline.settings ?: return
@@ -365,6 +369,11 @@ class PaymentNotificationService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "NLS"
+
+        /** 系统短信/彩信 App 的包名。短信通道已下线，这些通知整条不进解析。 */
+        private fun isSmsPackage(pkg: String): Boolean =
+            pkg == "com.android.mms" || pkg.contains("mms") || pkg.contains("sms") ||
+                pkg == "com.google.android.apps.messaging" || pkg == "com.samsung.android.messaging"
         /** 动账类动词。连着金额一起出现，才值得留一行现场 */
         private val bankTxnWords = listOf(
             "转入", "转出", "入账", "到账", "存入", "支取", "扣款", "消费", "转账", "汇入", "来账"
