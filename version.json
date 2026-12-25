@@ -1,14 +1,12 @@
 {
-  "version": "0.5.51",
-  "notes": "以后新版本直接在叮账里更新：弹窗里看进度，下完点「安装更新」，不用再去通知栏或浏览器。",
-  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.51/dingzhang.apk",
-  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.51",
-  "published_at": "2026-12-21T08:00:00Z",
+  "version": "0.5.52",
+  "notes": "修掉银行券包、消费红包、有礼抽奖这类营销推送被误记成一笔账的问题；短信 App 的通知不再进来。",
+  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.52/dingzhang.apk",
+  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.52",
+  "published_at": "2026-12-25T06:20:00Z",
   "highlights": [
-    "更新弹窗里直接显示下载进度，下完按钮变成「安装更新」，点一下拉起系统安装器",
-    "第一次点安装会跳到「允许安装未知应用」，把叮账的开关打开，回来再点一次就行",
-    "APK 下在叮账自己的目录里，不占系统下载文件夹，也不再靠通知栏提示",
-    "下不动仍可点「换条线路」换镜像重试",
-    "这一版是需要手动装一次的最后一版（旧版还没带应用内安装）；从下一版起，弹窗里点两下就更新完"
+    "银行券包、消费红包、有礼抽奖这类营销推送不再被记成支出或收入",
+    "系统短信 App 的通知整条不再进来，106 开头的营销短信不会再被误读",
+    "清理了一个没被用到的更新开关设置项，其余不影响记账"
   ]
 }
