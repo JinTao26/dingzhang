@@ -178,7 +178,7 @@ class PaymentNotificationService : NotificationListenerService() {
             }
         }
         // 银行这两条拆开管：银行 App 自己的推送看 bankPushChannel，
-        // 微信里的银行公众号看 bankWechatChannel（默认关）。
+        // 微信里的银行公众号看 bankWechatChannel（默认开）。
         // 想躲公众号的噪音，不该把 POS 刷卡那条路一起堵掉。
         val bankWanted = if (pkg == PaymentNotifierParser.PKG_WECHAT) {
             settings.bankWechatChannel

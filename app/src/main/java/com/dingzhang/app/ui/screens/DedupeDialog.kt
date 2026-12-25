@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import com.dingzhang.app.DingZhangApp
 import com.dingzhang.app.data.Dedupe
 import com.dingzhang.app.ui.theme.Dz
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -52,6 +54,9 @@ fun DedupeDialog(onClose: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var pairs by remember { mutableStateOf<List<Dedupe.Duo>>(emptyList()) }
     var done by remember { mutableStateOf(0) }
+    // 合并要逐条改库、删记录，几十组就是几十次写入 —— 放主线程会卡帧，甚至 ANR
+    var merging by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         pairs = withContext(Dispatchers.IO) { Dedupe.scan(30) }
@@ -163,11 +168,16 @@ fun DedupeDialog(onClose: () -> Unit) {
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Dz.Sakura)
-                            .clickable {
-                                val n = Dedupe.merge(pairs)
-                                done = n
-                                DingZhangApp.bumpDataVersion()
-                                Toast.makeText(ctx, "合并了 $n 组", Toast.LENGTH_SHORT).show()
+                            .clickable(enabled = !merging) {
+                                if (merging) return@clickable
+                                merging = true
+                                scope.launch {
+                                    val n = withContext(Dispatchers.IO) { Dedupe.merge(pairs) }
+                                    done = n
+                                    merging = false
+                                    DingZhangApp.bumpDataVersion()
+                                    Toast.makeText(ctx, "合并了 $n 组", Toast.LENGTH_SHORT).show()
+                                }
                             }
                             .padding(vertical = 11.dp),
                         contentAlignment = Alignment.Center
