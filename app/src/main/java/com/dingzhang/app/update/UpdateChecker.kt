@@ -13,11 +13,13 @@ import java.net.URL
 /**
  * 版本更新检查。
  *
- * 侧载 App 没有应用商店，更新只能自己查。所以走 GitHub 公开 API：
+ * 侧载 App 没有应用商店，更新只能自己查。先打仓库根目录的 version.json 清单：
+ * jsDelivr CDN 一条、raw.githubusercontent 一条，再各套一层镜像（raw 国内常常连不上），
+ * 并发跑完取版本号最大的那份 —— jsDelivr 会把这份清单缓存十几个小时，只靠它会漏掉新版本。
+ * 清单一条都拿不到时，再退回 GitHub 公开 API：
  * `GET /repos/{owner}/{repo}/releases/latest`，一次请求拿到 tag、更新说明和 APK 直链。
  *
- * 只打这一个源。中间试过经 jsDelivr 分发 version.json，多一次请求、多一层缓存，
- * 国内反而更慢，已经撤掉。连不上就如实说连不上，给出真正的发布页让用户自己看。
+ * 两条路都不通就如实说连不上，给出真正的发布页让用户自己看。
  *
  * 不做静默自安装：下载完交给系统安装器，用户自己点确认。
  */
@@ -26,7 +28,6 @@ object UpdateChecker {
     private const val TAG = "Update"
     const val OWNER = "JinTao26"
     const val REPO = "dingzhang"
-    const val REPO_PAGE = "https://github.com/$OWNER/$REPO"
     const val RELEASE_PAGE = "https://github.com/$OWNER/$REPO/releases/latest"
 
     private const val API_URL = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
