@@ -26,8 +26,11 @@ object Sources {
 
     private const val TAG = "Sources"
 
-    /** 只收实测能回 200 且拿到完整文件的那几家，凑数的镜像比没有更糟 */
-    private val mirrors = listOf(
+    /**
+     * 只收实测能回 200 且拿到完整文件的那几家，凑数的镜像比没有更糟。
+     * 更新检查拉 version.json 时也复用这份名单，换镜像只改这里一处。
+     */
+    internal val mirrors = listOf(
         "https://ghfast.top/",
         "https://gh-proxy.com/"
     )

@@ -51,12 +51,6 @@ object UpdateChecker {
      */
     private const val RAW_URL = "https://raw.githubusercontent.com/$OWNER/$REPO/main/version.json"
 
-    /** 同一份清单套镜像再取一遍。raw 在国内十次有八次连不上，套一层就通了 */
-    private val RAW_MIRRORS = listOf(
-        "https://ghfast.top/",
-        "https://gh-proxy.com/"
-    )
-
     data class Result(
         val currentVersion: String,
         val latestVersion: String? = null,
@@ -95,8 +89,9 @@ object UpdateChecker {
         val urls = buildList {
             add("$RAW_URL?_=$stamp")                  // 实时，但国内可能连不上
             add("$MANIFEST_URL?_=${stamp / 3_600_000L}") // 稳，但可能缓存旧内容
-            // 直连的几条都不通时靠这两条：镜像把 raw 整个转发一遍
-            RAW_MIRRORS.forEach { add(it + RAW_URL + "?_=$stamp") }
+            // 直连的几条都不通时靠这两条：镜像把 raw 整个转发一遍。
+            // 名单直接用下载那套（Sources.mirrors），别再抄一份 —— 以后换镜像只改一处
+            Sources.mirrors.forEach { add(it + RAW_URL + "?_=$stamp") }
         }
 
         // 并发打两个源，取版本号大的那份。串行的话 raw 超时 6 秒会把整个检查拖垮。
