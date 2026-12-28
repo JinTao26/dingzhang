@@ -51,8 +51,6 @@ object Categories {
 
     fun of(id: String?): Category = byId[id] ?: other
 
-    fun isExpenseCategory(id: String): Boolean = expenseAll.any { it.id == id }
-
     /** 是不是收入方向的分类。老包里只有 income，新包细分成了工资/奖金/理财/报销/红包。 */
     fun isIncome(id: String?): Boolean = incomeAll.any { it.id == id }
 }

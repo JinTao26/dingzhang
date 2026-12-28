@@ -209,12 +209,6 @@ class TxnDao(private val helper: DbHelper) {
         helper.writableDatabase.update("txn", cv, "id = ?", arrayOf(id.toString()))
     }
 
-    fun setStatus(id: Long, status: TxnStatus) {
-        helper.writableDatabase.update(
-            "txn", ContentValues().apply { put("status", status.db) }, "id = ?", arrayOf(id.toString())
-        )
-    }
-
     /** 手动指定这笔算日常还是大额（0 恢复成按金额自动判）。 */
     fun setBigClass(id: Long, value: Int) {
         helper.writableDatabase.update(
@@ -301,10 +295,6 @@ class TxnDao(private val helper: DbHelper) {
         ).use { return it.toList() }
     }
 
-    /**
-     * 关键词搜索，跨全部时间。明细页那个搜索框用这个。
-     * 商户、备注、原文都匹配；分类的中文名在 UI 层补（category_id 存的是英文 id）。
-     */
     /** 按分类取记录，用来重算还挂在「其他」的旧账。 */
     fun listByCategory(categoryId: String, limit: Int = 2000): List<Txn> {
         val cursor = helper.readableDatabase.rawQuery(
@@ -325,6 +315,10 @@ class TxnDao(private val helper: DbHelper) {
         cursor.use { return it.toList() }
     }
 
+    /**
+     * 关键词搜索，跨全部时间。明细页那个搜索框用这个。
+     * 商户、备注、原文都匹配；分类的中文名在 UI 层补（category_id 存的是英文 id）。
+     */
     fun search(q: String, categoryIds: List<String> = emptyList(), limit: Int = 500): List<Txn> {
         val needle = "%" + q.trim() + "%"
         // 分类名也参与搜索：搜「餐饮」「交通」不该一条都搜不到。
