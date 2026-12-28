@@ -1,13 +1,12 @@
 {
-  "version": "0.5.53",
-  "notes": "「怎么更新叮账」的说明改成实际情况：在 App 里点下载更新，下完直接弹系统安装，不用去浏览器。顺手清掉一批没人调用的代码。",
-  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.53/dingzhang.apk",
-  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.53",
-  "published_at": "2026-12-28T01:03:57Z",
+  "version": "0.5.54",
+  "notes": "修掉银行动账提醒带「点击查看详情」时整条被当成营销、金额读不出来的问题；同时把「钱包未知」的记录纳入银行去重，避免同一笔记两次。",
+  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.54/dingzhang.apk",
+  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.54",
+  "published_at": "2026-12-28T20:23:30Z",
   "highlights": [
-    "「怎么更新叮账」的步骤改成实际流程：App 内下载、下完直接拉系统安装器",
-    "第一次装会提示「允许安装未知应用」，说明里写清开哪里",
-    "「未识别」页的说明改成「目前只能删掉」，不再写点开就能补记",
-    "清掉一批没人调用的旧接口，记账功能不变"
+    "银行提醒结尾写「点击可查看详情」不再被误判成营销，金额能正常读出来",
+    "同金额、同方向的银行推送与「钱包未知」的记录会合并，不再记两笔",
+    "清理两个没人调用的旧接口，记账功能不变"
   ]
 }

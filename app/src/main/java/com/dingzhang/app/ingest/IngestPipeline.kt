@@ -225,9 +225,12 @@ object IngestPipeline {
         // 因为两条各自都是真的，只是同一笔。
         // 银行这条如果对得上 20 分钟内支付宝/微信同金额、同方向的记录，直接不记，保留支付那条
         // （支付那条带真商户名）。银行卡直接刷卡、代扣、工资到账不会有支付 App 的记录，不会被误吞。
+        // 钱包写「未知」的也要算：无障碍在银行 App 或内嵌收银台上读到的页，常常看不出走了哪个渠道，
+        // 那笔会落成 UNKNOWN。同金额、同方向、20 分钟内又收到银行推送，几乎只可能是同一笔；
+        // 漏掉这一条，修好「点击」误杀之后就会立刻多出一笔重复。
         if (dup == null && c.wallet == Wallet.BANK && c.source != Source.BILL_IMPORT) {
             val payKind = (c.kindHint ?: TxnKind.EXPENSE).db
-            val sibling = listOf(Wallet.ALIPAY, Wallet.WECHAT).firstNotNullOfOrNull { w ->
+            val sibling = listOf(Wallet.ALIPAY, Wallet.WECHAT, Wallet.UNKNOWN).firstNotNullOfOrNull { w ->
                 dao.findNearDuplicate(w, c.amountCents, c.occurredAt, DUP_WINDOW_MS, kindDb = payKind)
             }
             if (sibling != null) {
