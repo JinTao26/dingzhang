@@ -1,12 +1,13 @@
 {
-  "version": "0.5.52",
-  "notes": "修掉银行券包、消费红包、有礼抽奖这类营销推送被误记成一笔账的问题；短信 App 的通知不再进来。",
-  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.52/dingzhang.apk",
-  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.52",
-  "published_at": "2026-12-25T06:20:00Z",
+  "version": "0.5.53",
+  "notes": "「怎么更新叮账」的说明改成实际情况：在 App 里点下载更新，下完直接弹系统安装，不用去浏览器。顺手清掉一批没人调用的代码。",
+  "apk": "https://github.com/JinTao26/dingzhang/releases/download/v0.5.53/dingzhang.apk",
+  "page": "https://github.com/JinTao26/dingzhang/releases/tag/v0.5.53",
+  "published_at": "2026-12-28T01:03:57Z",
   "highlights": [
-    "银行券包、消费红包、有礼抽奖这类营销推送不再被记成支出或收入",
-    "系统短信 App 的通知整条不再进来，106 开头的营销短信不会再被误读",
-    "清理了一个没被用到的更新开关设置项，其余不影响记账"
+    "「怎么更新叮账」的步骤改成实际流程：App 内下载、下完直接拉系统安装器",
+    "第一次装会提示「允许安装未知应用」，说明里写清开哪里",
+    "「未识别」页的说明改成「目前只能删掉」，不再写点开就能补记",
+    "清掉一批没人调用的旧接口，记账功能不变"
   ]
 }
