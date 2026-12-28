@@ -553,8 +553,6 @@ object UndoBuffer {
         at = 0L
     }
 
-    fun expired(now: Long = System.currentTimeMillis()): Boolean =
-        lastDeleted == null || now - at > 8000L
 }
 
 @Composable

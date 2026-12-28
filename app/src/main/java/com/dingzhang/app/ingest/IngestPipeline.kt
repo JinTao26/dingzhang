@@ -554,10 +554,6 @@ object IngestPipeline {
         return changed
     }
 
-    fun confirm(txnId: Long) {
-        daoRef?.setStatus(txnId, TxnStatus.CONFIRMED)
-    }
-
     // ------------------------------------------------------------------ 工具
 
     private val prefixNoise = Regex("^(微信支付|支付宝|付款给|收款方|商户|交易对方)\\s*[\\-:：]?\\s*")

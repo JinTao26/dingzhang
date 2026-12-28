@@ -545,14 +545,6 @@ class TxnDao(private val helper: DbHelper) {
         helper.writableDatabase.insert("rule", null, cv)
     }
 
-    fun deleteRule(id: Long) {
-        helper.writableDatabase.delete("rule", "id = ?", arrayOf(id.toString()))
-    }
-
-    fun clearRules() {
-        helper.writableDatabase.delete("rule", null, null)
-    }
-
     // ---------------- 游标转换 ----------------
 
     private fun Cursor.toTxn(): Txn = Txn(

@@ -995,7 +995,7 @@ private fun AlertInboxRow(count: Int, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("未识别", style = MaterialTheme.typography.titleMedium, color = Dz.Ink)
             Text(
-                if (count > 0) "$count 条银行推送没读出账目，点开补记" else "认不出的银行推送会收在这里",
+                if (count > 0) "$count 条银行推送没读出账目，点开看看" else "认不出的银行推送会收在这里",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (count > 0) Dz.Warn else Dz.InkSoft
             )
@@ -1804,12 +1804,12 @@ private fun HelpPage(onClose: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
 
-        FoldCard("怎么更新叮账", "没有应用商店，新版只能自己装") {
+        FoldCard("怎么更新叮账", "新版直接在 App 里下，不用去浏览器") {
             HelpStep("1", "「我的」页拉到最下面，版本号旁边点「检查更新」")
-            HelpStep("2", "有新版本会告诉你版本号和这次改了什么，点「去下载」")
-            HelpStep("3", "会在浏览器打开下载页，下那个 apk 文件")
-            HelpStep("4", "打不开就换个网络或稍后再试")
-            HelpStep("5", "装的时候系统问「是否更新」，点更新就行，账都在")
+            HelpStep("2", "有新版本会告诉你版本号和这次改了什么，点「下载更新」")
+            HelpStep("3", "下完按钮会变成「安装更新」，点它弹出系统安装界面")
+            HelpStep("4", "第一次装会问「允许安装未知应用」，打开开关再返回就能装")
+            HelpStep("5", "下不动就换个网络，或过一会儿再试，账都在")
         }
         Spacer(Modifier.height(10.dp))
 

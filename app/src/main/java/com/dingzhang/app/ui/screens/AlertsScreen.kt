@@ -109,7 +109,7 @@ fun AlertsScreen(onClose: () -> Unit) {
                     .padding(20.dp)
             ) {
                 Text(
-                    "没有待处理的。\n认不出的银行推送会落到这里，点一下就能补记。",
+                    "没有待处理的。\n认不出的银行推送会落到这里，目前只能删掉。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Dz.InkSoft
                 )
