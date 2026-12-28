@@ -24,8 +24,6 @@ object ChannelHealth {
     private const val A11Y = "a11y"
     private const val NLS = "nls"
 
-    /** 超过这个时长没有心跳，就认为通道其实已经死了。 */
-    private const val STALE_MS = 24 * 60 * 60 * 1000L
     /** 无障碍单独放宽到两天：不天天打开微信的人不该被误报 */
     private const val A11Y_STALE_MS = 48 * 60 * 60 * 1000L
     /** 心跳落盘的最小间隔，避免每条通知都写一次 SharedPreferences。 */
@@ -144,13 +142,6 @@ object ChannelHealth {
      */
     fun a11yNeedsAttention(ctx: Context): Boolean =
         a11yRevoked(ctx) || a11yLooksDead(ctx)
-
-    fun nlsLooksDead(ctx: Context): Boolean {
-        if (!nlsEnabled(ctx)) return false
-        val last = lastAt(NLS)
-        if (last <= 0L) return false
-        return System.currentTimeMillis() - last > STALE_MS
-    }
 
     /** 最近一次无障碍事件距今多久（没有记录返回 -1）。 */
     fun a11yIdleMs(): Long {

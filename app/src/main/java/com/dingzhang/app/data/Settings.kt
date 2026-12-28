@@ -139,11 +139,6 @@ class Settings(context: Context) {
         get() = sp.getLong("last_update_check_at", 0L)
         set(v) = sp.edit().putLong("last_update_check_at", v).apply()
 
-    fun addIgnoredPayee(payee: String) {
-        val cur = sp.getStringSet("ignored_payees", emptySet()) ?: emptySet()
-        sp.edit().putStringSet("ignored_payees", cur + payee).apply()
-    }
-
     fun ignoredPayees(): Set<String> = sp.getStringSet("ignored_payees", emptySet()) ?: emptySet()
 
     fun isIgnored(payee: String): Boolean = ignoredPayees().any { payee.contains(it) }

@@ -169,10 +169,4 @@ object MerchantDict {
         }
         return null
     }
-
-    /** 规则页要展示的「词典概览」 */
-    fun previewByCategory(categoryId: String, limit: Int = 8): List<String> =
-        (expense + income + transfer).filter { it.categoryId == categoryId }.take(limit).map { it.keyword }
-
-    fun totalSize(): Int = ordered.size
 }

@@ -102,7 +102,6 @@ object Dates {
     private val zone: ZoneId = ZoneId.systemDefault()
     private val dayFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-    private val fullFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     private val monthFmt = DateTimeFormatter.ofPattern("yyyy-MM")
 
     private fun fmt(f: DateTimeFormatter, ts: Long): String =
@@ -113,7 +112,6 @@ object Dates {
     fun dayOf(ts: Long): String = fmt(dayFmt, ts)
     fun monthOf(ts: Long): String = fmt(monthFmt, ts)
     fun timeOf(ts: Long): String = fmt(timeFmt, ts)
-    fun fullOf(ts: Long): String = fmt(fullFmt, ts)
 
     fun weekdayOf(ts: Long): String {
         val c = Calendar.getInstance().apply { timeInMillis = ts }
@@ -123,16 +121,6 @@ object Dates {
     fun startOfDay(ts: Long): Long {
         val c = Calendar.getInstance().apply {
             timeInMillis = ts
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        return c.timeInMillis
-    }
-
-    fun startOfMonth(ts: Long): Long {
-        val c = Calendar.getInstance().apply {
-            timeInMillis = ts
-            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
