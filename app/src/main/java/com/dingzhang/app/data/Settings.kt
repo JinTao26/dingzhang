@@ -12,10 +12,6 @@ class Settings(context: Context) {
         get() = sp.getBoolean("intro_seen", false)
         set(v) = sp.edit().putBoolean("intro_seen", v).apply()
 
-    var onboarded: Boolean
-        get() = sp.getBoolean("onboarded", false)
-        set(v) = sp.edit().putBoolean("onboarded", v).apply()
-
     /** 自动识别到一笔后，直接落库（true）还是先挂起等确认（false）。 */
     var autoCommit: Boolean
         get() = sp.getBoolean("auto_commit", true)

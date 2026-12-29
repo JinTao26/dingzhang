@@ -8,7 +8,7 @@ import com.dingzhang.app.core.model.TxnKind
  * 自动分类引擎。优先级：
  *   1. 用户教过的说法（LearnedRule）—— 最高，长 pattern 优先
  *   2. 内置商户词典 —— 长词优先
- *   3. 兜底 other，并把置信度标低，让 UI 提示「待确认」
+ *   3. 兜底 other —— 归不进去就诚实归到「其他」，不硬猜一个分类
  *
  * 不做金额/时间的启发式猜测：小额不一定是餐饮，深夜不一定是夜宵。
  * 猜错的成本比不猜高——用户会失去对自动记账的信任。
@@ -18,9 +18,7 @@ object CategoryEngine {
     data class Result(
         val categoryId: String,
         val kind: TxnKind,
-        val matched: String?,
-        val fromRule: Boolean,
-        val confidence: Float
+        val matched: String?
     )
 
     fun classify(
@@ -35,7 +33,7 @@ object CategoryEngine {
             .trim()
 
         if (text.isBlank()) {
-            return Result("other", TxnKind.EXPENSE, null, false, 0f)
+            return Result("other", TxnKind.EXPENSE, null)
         }
 
         // 1. 用户教过的
@@ -44,7 +42,7 @@ object CategoryEngine {
             if (r.pattern.isBlank()) continue
             if (text.contains(r.pattern, ignoreCase = true)) {
                 val kind = r.kind ?: if (Categories.isIncome(r.categoryId)) TxnKind.INCOME else TxnKind.EXPENSE
-                return Result(r.categoryId, kind, r.pattern, true, 1.0f)
+                return Result(r.categoryId, kind, r.pattern)
             }
         }
 
@@ -56,16 +54,11 @@ object CategoryEngine {
                 "transfer" -> TxnKind.TRANSFER
                 else -> TxnKind.EXPENSE
             }
-            val conf = when {
-                hit.keyword.length >= 4 -> 0.92f
-                hit.keyword.length == 3 -> 0.84f
-                else -> 0.7f
-            }
-            return Result(hit.categoryId, kind, hit.keyword, false, conf)
+            return Result(hit.categoryId, kind, hit.keyword)
         }
 
         // 3. 没命中
-        return Result("other", TxnKind.EXPENSE, null, false, 0.24f)
+        return Result("other", TxnKind.EXPENSE, null)
     }
 
     /**
