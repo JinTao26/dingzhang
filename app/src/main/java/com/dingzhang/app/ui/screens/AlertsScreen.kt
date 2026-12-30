@@ -146,7 +146,9 @@ fun AlertsScreen(onClose: () -> Unit) {
                         }
                         DingZhangApp.bumpDataVersion()
                     }
-                    Toast.makeText(ctx, "已记成待确认，去账单里看一眼", Toast.LENGTH_SHORT).show()
+                    // autoCommit 默认开、界面上也没有关它的开关，记进去就是「已确认」，
+                    // 说「待确认」会让用户去账单里找一个并不存在的待确认标记
+                    Toast.makeText(ctx, "已记一笔，去账单里看一眼", Toast.LENGTH_SHORT).show()
                     tick++
                 },
                 onDelete = {

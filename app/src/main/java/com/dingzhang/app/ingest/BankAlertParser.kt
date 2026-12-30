@@ -95,14 +95,16 @@ object BankAlertParser {
     /**
      * 这段文字像不像一条银行动账提醒。
      *
-     * 服务端拿它做两件事：一是别让银行通知被「正文必须有『元』」那道粗筛挡在门外
+     * 通知监听服务拿它做两件事：一是别让银行通知被「正文必须有『元』」那道粗筛挡在门外
      * （宁波银行写的是「¥1.48」，没有那个「元」字）；二是没认出时能留一行记录，
      * 让人知道这条通知确实到过。
      */
     fun looksLikeBank(body: String): Boolean {
         if (body.isBlank()) return false
         if (!bankHints.any { body.contains(it) }) return false
-        if (notTxn.any { body.take(80).contains(it) }) return false
+        // 截前 80 字只做一次：原先写在 any{} 里，四十来个否决词就要切四十来次子串
+        val head = body.take(80)
+        if (notTxn.any { head.contains(it) }) return false
         return true
     }
 
@@ -115,7 +117,8 @@ object BankAlertParser {
         if (!bankHints.any { flat.contains(it) }) return null
         // 只看前 80 个字。银行通知末尾爱挂一句营销语（「详情见网点活动」「退订回T」），
         // 全文匹配的话，正文再准也会被这条尾巴整条毙掉。
-        if (notTxn.any { flat.take(80).contains(it) }) return null
+        val head80 = flat.take(80)
+        if (notTxn.any { head80.contains(it) }) return null
 
         // 「余额 12345.67 元」在后面，不切掉会把余额当成交易金额
         val cutAt = balanceCut.find(flat)?.range?.first ?: flat.length
