@@ -343,7 +343,7 @@ object IngestPipeline {
                     Log.d(TAG, "疑似重复，跳过 ${c.payee} ${c.amountCents / 100.0}")
                     return Outcome(false, "疑似重复，已跳过", dup)
                 }
-                // 时间差超过严格窗口但仍在 20 分钟内 —— 允许当成两笔（如连买两次）
+                // 时间差超过上面那些窗口，就不再当成同一笔 —— 记成新的一笔（如连买两次）
             }
         }
 

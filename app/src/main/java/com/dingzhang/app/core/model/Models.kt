@@ -36,7 +36,10 @@ enum class Source(val db: String) {
         }
 }
 
-/** 记录状态：AUTO 待确认，CONFIRMED 用户确认过，MATCHED 与官方账单对上号。 */
+/**
+ * 记录状态：AUTO 待确认，CONFIRMED 用户确认过，MATCHED 与官方账单对上号。
+ * IGNORED 现在没有任何代码会写进去，只在展示历史备份里的老记录时才会读到。
+ */
 enum class TxnStatus(val db: String) {
     AUTO("auto"), CONFIRMED("confirmed"), MATCHED("matched"), IGNORED("ignored");
 
